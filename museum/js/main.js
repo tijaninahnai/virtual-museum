@@ -5,15 +5,19 @@ import { fadeIn, fadeOut } from './transition.js';
 import * as viewer from './viewer.js';
 import { createAvatar, bindPanel } from './avatar.js';
 
-/* Renderer, scene, camera */
+/* Renderer and scene. Brightness is tuned in rooms.json under "lighting". */
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
+renderer.toneMappingExposure = 1.3;
 document.body.prepend(renderer.domElement);
 const canvas = renderer.domElement;
 
 const scene = new THREE.Scene();
-scene.background = new THREE.Color(0x0b0d0c);
-scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3a3a, 0.3));   // soft fill so the visitor is never lost
+scene.background = new THREE.Color(0x101312);
+const fill = new THREE.HemisphereLight(0xffffff, 0xb8a98f, 1.0);   // sky light with a warm floor bounce
+scene.add(fill);
+
 const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 100);
 const clock = new THREE.Clock();
 
@@ -72,7 +76,7 @@ function flashRoomName(text, ms = 2600) {
   nameTimer = setTimeout(() => roomName.classList.remove('show'), ms);
 }
 
-/* Leaves the current room (fade out, free memory), builds the target, and fades in. */
+/* Leaves the current room (fade out, free memory), builds the target, and fades in with the lights coming up. */
 async function enterRoom(id, spawn) {
   busy = true;
   try {
@@ -89,6 +93,7 @@ async function enterRoom(id, spawn) {
     current = { data, res };
     player.place(spawn.x, spawn.z, spawn.yaw ?? 0);
     armed = false;
+    res.bornAt = clock.elapsedTime;
     await fadeIn();
     flashRoomName(data.name);
   } catch (err) {
@@ -103,8 +108,8 @@ async function enterRoom(id, spawn) {
 /* Walking into a doorway starts the transition. */
 function checkDoors() {
   const { x, z } = player.state;
-  const door = (current.data.doors ?? []).find(
-    (d) => Math.hypot(x - d.x, z - d.z) < (d.radius ?? 1)
+  const door = current.res.doors.find(
+    (d) => Math.hypot(x - d.trigger.x, z - d.trigger.z) < d.radius
   );
   if (!door) {
     armed = true;
@@ -132,11 +137,18 @@ function updateVideos(dt) {
 function tick() {
   requestAnimationFrame(tick);
   const dt = Math.min(clock.getDelta(), 0.05);
+  const t = clock.elapsedTime;
+
   if (current) {
+    const res = current.res;
+    const rampRaw = THREE.MathUtils.clamp((t - res.bornAt) / 1.6, 0, 1);
+    const ramp = 1 - Math.pow(1 - rampRaw, 3);        // ease-out
+
     player.setEnabled(!busy && !viewer.isOpen());
-    player.update(dt, { half: current.res.half, avatar: !!avatar.model });
+    player.update(dt, { walkable: res.footprint.walkable, avatar: !!avatar.model });
     avatar.follow(player.state);
     updateVideos(dt);
+    res.anim.forEach((fn) => fn(t, ramp));
     if (!busy) checkDoors();
   }
   renderer.render(scene, camera);
@@ -146,11 +158,18 @@ async function boot() {
   const res = await fetch('data/rooms.json');
   if (!res.ok) throw new Error(`data/rooms.json returned ${res.status}`);
   const json = await res.json();
+
+  if (json.lighting) {
+    renderer.toneMappingExposure = json.lighting.exposure ?? renderer.toneMappingExposure;
+    fill.intensity = json.lighting.fill ?? fill.intensity;
+  }
   json.rooms.forEach((room) => { roomsById[room.id] = room; });
+
   avatar.setGender(avatar.look.gender);
   await enterRoom(json.start, roomsById[json.start].spawn);
 }
 
+resize();
 tick();
 boot().catch((err) => {
   console.error(err);
