@@ -167,12 +167,13 @@ function addGlazing(gl, ctx) {
     if (viewTex) {
       const bw = b - a;
       const mid = (a + b) / 2;
+      const offset = data.windowView.offset ?? 0.05;                  // flush just behind the outer beam face
       const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // unlit, so the view keeps its colour
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), mat);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw + 0.2, h + 0.1), mat);
       back.position.set(
-        r.horizontal ? mid : r.line + r.nx * 5,
+        r.horizontal ? mid : r.line + r.nx * offset,
         h / 2,
-        r.horizontal ? r.line + r.nz * 5 : mid
+        r.horizontal ? r.line + r.nz * offset : mid
       );
       back.rotation.y = rot;
       res.group.add(back);
@@ -181,7 +182,7 @@ function addGlazing(gl, ctx) {
       pending.push(viewTex.then((tex) => {
         if (!tex) return;
         const map = tex.clone();
-        map.repeat.set(bw / every, 1);     // the picture repeats every `repeatEvery` metres
+        map.repeat.set((bw + 0.2) / every, 1);     // the picture repeats every `repeatEvery` metres
         map.needsUpdate = true;
         mat.map = map;
         mat.needsUpdate = true;
