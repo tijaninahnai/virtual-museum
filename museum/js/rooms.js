@@ -22,6 +22,7 @@ export async function buildRoom(data) {
 
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
+    ...(data.plants ?? []).filter((p) => p.type !== 'grass').map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
     ...(data.objects ?? []).map((o) => ({ x: o.x, z: o.z, w: o.base?.w ?? 1.4, d: o.base?.d ?? 1.4 })),
     ...(data.conveyors ?? []).flatMap((c) => [
       { x: c.x - (c.w / 2 + 0.06), z: c.z, w: 0.12, d: c.d },
@@ -49,13 +50,14 @@ export async function buildRoom(data) {
   (data.glazing ?? []).forEach((gl) => addGlazing(gl, ctx));
   addRoomLights(ctx);
   addDust(ctx);
-  if (t.smoke) addSmoke(t.smoke, ctx);
+  if (t.smoke) addSmoke(typeof t.smoke === 'number' ? t.smoke : t.smoke.count, ctx, typeof t.smoke === 'number' ? {} : t.smoke);
   (data.conveyors ?? []).forEach((c) => addConveyor(c, ctx));
   (data.doors ?? []).forEach((d) => addDoor(d, ctx));
   (data.signs ?? []).forEach((s) => addSign(s, ctx));
   (data.murals ?? []).forEach((m) => addMural(m, ctx));
   (data.art ?? []).forEach((item) => addArt(item, ctx));
   (data.objects ?? []).forEach((item) => addObject(item, ctx));
+  (data.plants ?? []).forEach((p) => addPlant(p, ctx));
 
   await Promise.all(ctx.pending);
   return res;
@@ -170,14 +172,16 @@ function addGlazing(gl, ctx) {
     }
 
     if (viewTex) {
-      const bw = b - a;
+      const ext = data.windowView.margin ?? 14;    // picture runs past the glass, so no black edges show
+      const bw = (b - a) + 2 * ext;
+      const bh = h + 2 * ext;
       const mid = (a + b) / 2;
       const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // unlit, so the view keeps its colour
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), mat);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
       back.position.set(
-        r.horizontal ? mid : r.line + r.nx * 5,
+        r.horizontal ? mid : r.line + r.nx * 8,
         h / 2,
-        r.horizontal ? r.line + r.nz * 5 : mid
+        r.horizontal ? r.line + r.nz * 8 : mid
       );
       back.rotation.y = rot;
       res.group.add(back);
@@ -186,7 +190,7 @@ function addGlazing(gl, ctx) {
       pending.push(viewTex.then((tex) => {
         if (!tex) return;
         const map = tex.clone();
-        map.repeat.set(bw / every, 1);     // the picture repeats every `repeatEvery` metres
+        map.repeat.set(bw / every, 1);     // repeats sideways only, so the sky is never mirrored
         map.needsUpdate = true;
         mat.map = map;
         mat.needsUpdate = true;
@@ -539,7 +543,7 @@ function addObject(item, ctx) {
 
   const spot = new THREE.SpotLight(light, 0, 10, Math.PI / 9, 0.6, 1.5);
   spot.position.set(item.x, h - 0.6, item.z);
-  spot.target.position.set(item.x, topY + 0.5, item.z);
+  spot.target.position.set(item.x, topY + (item.hover ?? 0) + 0.8, item.z);
   const base = t.objectSpot ?? 60;
   res.anim.push((_, ramp) => { spot.intensity = base * ramp; });
   res.group.add(spot, spot.target);
@@ -558,8 +562,14 @@ function addObject(item, ctx) {
       model.position.set(-center.x * k, -box.min.y * k, -center.z * k);   // centred on the pivot, standing on it
 
       const pivot = new THREE.Group();
-      pivot.position.set(item.x, topY, item.z);
+      const baseY = topY + (item.hover ?? 0);
+      pivot.position.set(item.x, baseY, item.z);
       pivot.rotation.y = item.ry ?? 0;
+      res.anim.push((tm) => {
+        pivot.position.y = baseY + Math.sin(tm * (item.bobSpeed ?? 1)) * (item.bob ?? 0);
+        pivot.rotation.y = (item.ry ?? 0) + tm * (item.spin ?? 0);
+        pivot.rotation.z = Math.sin(tm * (item.bobSpeed ?? 1) * 0.5) * (item.sway ?? 0);
+      });
       pivot.add(model);
       pivot.userData.art = item;
       res.group.add(pivot);
@@ -731,6 +741,7 @@ function addCurvedMural(m, ctx) {
   geo.setIndex(idx);
   const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
   res.group.add(new THREE.Mesh(geo, mat));
+  addCurvedFrame(m, q, ctx);
 
   pending.push(textureLoader.loadAsync(m.src).then((tex) => {
     tex.colorSpace = THREE.SRGBColorSpace;
@@ -741,8 +752,10 @@ function addCurvedMural(m, ctx) {
 }
 
 /* Smoke: puffs that rise from the floor, spread, and fade out, then start again. */
-function addSmoke(count, ctx) {
+function addSmoke(count, ctx, opts = {}) {
   const { res, rects, h, light } = ctx;
+  const top = opts.height ?? h - 1.2;
+  const size = opts.size ?? 1;
   const tex = makeGlowTexture();
   const puffs = [];
   for (let i = 0; i < count; i++) {
@@ -751,7 +764,7 @@ function addSmoke(count, ctx) {
     const z = r.z + (Math.random() - 0.5) * r.d;
     if (!res.footprint.has(Math.floor(x), Math.floor(z))) continue;
     const mat = new THREE.SpriteMaterial({
-      map: tex, color: light, transparent: true, opacity: 0, depthWrite: false,
+      map: tex, color: opts.color ?? light, transparent: true, opacity: 0, depthWrite: false,
     });
     const s = new THREE.Sprite(mat);
     res.group.add(s);
@@ -762,11 +775,107 @@ function addSmoke(count, ctx) {
       const life = (tm * 0.07 + p.phase) % 1;      // one cycle every ~14 s
       p.s.position.set(
         p.x + Math.sin(tm * 0.1 + p.drift) * 0.6 * life,
-        0.3 + life * (h - 1.2),
+        0.3 + life * top,
         p.z + Math.cos(tm * 0.08 + p.drift) * 0.4 * life
       );
-      p.s.scale.setScalar(1.5 + life * 4);
+      p.s.scale.setScalar(size * (1.5 + life * 4));
       p.mat.opacity = 0.45 * Math.sin(Math.PI * life) * ramp;
     }
   });
+}
+
+/* A wooden frame that follows the curved mural: a bar along the top and bottom, and one at each end. */
+function addCurvedFrame(m, q, ctx) {
+  const { res, data } = ctx;
+  const bw = 0.14;                       // frame width
+  const dep = 0.06;                      // frame depth
+  const pull = 0.05;                     // sits just in front of the picture
+  const mat = new THREE.MeshStandardMaterial({ color: 0x3a2c20, roughness: 0.5 });
+  const c = m.center ?? centroid(data.outline);
+  const top = m.y + m.h / 2 + bw / 2;
+  const bottom = m.y - m.h / 2 - bw / 2;
+
+  const towardCentre = (x, z) => {
+    const d = Math.hypot(c[0] - x, c[1] - z);
+    return [x + ((c[0] - x) / d) * pull, z + ((c[1] - z) / d) * pull];
+  };
+
+  for (let i = 0; i < q.length - 1; i++) {
+    const [ax, az] = q[i];
+    const [bx, bz] = q[i + 1];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const L = Math.hypot(dx, dz);
+    const [mx, mz] = towardCentre((ax + bx) / 2, (az + bz) / 2);
+    const rot = Math.atan2(-dz, dx);
+    for (const y of [top, bottom]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(L + 0.02, bw, dep), mat);
+      bar.position.set(mx, y, mz);
+      bar.rotation.y = rot;
+      res.group.add(bar);
+    }
+  }
+
+  const ends = [
+    { i: 0, pt: q[0] },
+    { i: q.length - 2, pt: q[q.length - 1] },
+  ];
+  for (const { i, pt } of ends) {
+    const dx = q[i + 1][0] - q[i][0];
+    const dz = q[i + 1][1] - q[i][1];
+    const [px, pz] = towardCentre(pt[0], pt[1]);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(bw, m.h + 2 * bw, dep), mat);
+    post.position.set(px, m.y, pz);
+    post.rotation.y = Math.atan2(-dz, dx);
+    res.group.add(post);
+  }
+}
+
+/* Desert plants: cactus, shrub, dry grass or rock. */
+function addPlant(p, { res }) {
+  const s = p.s ?? 1;
+  const g = new THREE.Group();
+  const mat = (color, rough = 0.9) => new THREE.MeshStandardMaterial({ color, roughness: rough });
+
+  if (p.type === 'cactus') {
+    const green = mat(p.color ?? '#5e7a3e');
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.16 * s, 0.2 * s, 1.8 * s, 14), green);
+    body.position.y = 0.9 * s;
+    g.add(body);
+    for (const side of [-1, 1]) {
+      const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * s, 0.08 * s, 0.6 * s, 10), green);
+      arm.rotation.z = (side * Math.PI) / 2;
+      arm.position.set(side * 0.35 * s, 1.0 * s, 0);
+      const up = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * s, 0.08 * s, 0.6 * s, 10), green);
+      up.position.set(side * 0.6 * s, 1.3 * s, 0);
+      g.add(arm, up);
+    }
+  } else if (p.type === 'shrub') {
+    for (let i = 0; i < 6; i++) {
+      const b = new THREE.Mesh(
+        new THREE.IcosahedronGeometry(0.35 * s * (0.7 + Math.random() * 0.5), 1),
+        mat(p.color ?? '#7a7f4e')
+      );
+      b.position.set((Math.random() - 0.5) * 0.9 * s, 0.25 * s, (Math.random() - 0.5) * 0.9 * s);
+      b.scale.y = 0.7;
+      g.add(b);
+    }
+  } else if (p.type === 'grass') {
+    for (let i = 0; i < 9; i++) {
+      const hgt = 0.6 * s * (0.6 + Math.random() * 0.6);
+      const blade = new THREE.Mesh(new THREE.ConeGeometry(0.04 * s, hgt, 4), mat(p.color ?? '#b5a46a'));
+      blade.position.set((Math.random() - 0.5) * 0.6 * s, hgt / 2, (Math.random() - 0.5) * 0.6 * s);
+      blade.rotation.set((Math.random() - 0.5) * 0.4, 0, (Math.random() - 0.5) * 0.4);
+      g.add(blade);
+    }
+  } else {
+    const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(0.5 * s, 0), mat(p.color ?? '#8a6f55'));
+    rock.scale.set(1.2, 0.6, 1);
+    rock.position.y = 0.3 * s;
+    g.add(rock);
+  }
+
+  g.position.set(p.x, 0, p.z);
+  g.rotation.y = p.ry ?? Math.random() * Math.PI * 2;
+  res.group.add(g);
 }
