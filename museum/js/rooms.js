@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildFootprint, nearestEdge, sideOf, subtract, WALL } from './footprint.js';
+import { buildFootprint, outlineFootprint, boundsRect, centroid, sideOf, subtract, WALL } from './footprint.js';
 
 const textureLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader();
@@ -11,10 +11,12 @@ const isVideo = (src) => /\.(mp4|webm)$/i.test(src);
 export async function buildRoom(data) {
   const h = data.height ?? 6;
   const t = data.theme ?? {};
-  const rects = data.shape ?? (data.size ? [{ x: 0, z: 0, w: data.size, d: data.size }] : null);
-  if (!rects) throw new Error(`Room "${data.id}" needs a "shape" or a "size"`);
+  const rects = data.outline
+    ? [boundsRect(data.outline)]
+    : (data.shape ?? (data.size ? [{ x: 0, z: 0, w: data.size, d: data.size }] : null));
+  if (!rects) throw new Error(`Room "${data.id}" needs a "shape", "size" or "outline"`);
 
-  const footprint = buildFootprint(rects);
+  const footprint = data.outline ? outlineFootprint(data.outline) : buildFootprint(rects);
   const group = new THREE.Group();
   const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0 };
 
@@ -47,9 +49,11 @@ export async function buildRoom(data) {
   (data.glazing ?? []).forEach((gl) => addGlazing(gl, ctx));
   addRoomLights(ctx);
   addDust(ctx);
+  if (t.smoke) addSmoke(t.smoke, ctx);
   (data.conveyors ?? []).forEach((c) => addConveyor(c, ctx));
   (data.doors ?? []).forEach((d) => addDoor(d, ctx));
   (data.signs ?? []).forEach((s) => addSign(s, ctx));
+  (data.murals ?? []).forEach((m) => addMural(m, ctx));
   (data.art ?? []).forEach((item) => addArt(item, ctx));
   (data.objects ?? []).forEach((item) => addObject(item, ctx));
 
@@ -77,6 +81,7 @@ export function disposeRoom(res) {
 /* Walls around the outer edge (with any glazing cut out), plus a floor and ceiling per rectangle. */
 function addShell(ctx) {
   const { res, t, h, rects, wallMat, data } = ctx;
+  if (data.outline) return addOutlineShell(ctx);
   const glazing = data.glazing ?? [];
 
   for (const r of res.footprint.runs) {
@@ -144,17 +149,15 @@ function addGlazing(gl, ctx) {
 
     const n = Math.max(1, Math.round((b - a) / (panel + post)));
     const pw = (b - a - (n + 1) * post) / n;
-    if (post > 0) {
-      const postGeo = r.horizontal
-        ? new THREE.BoxGeometry(post, h, WALL)
-        : new THREE.BoxGeometry(WALL, h, post);
+    const postGeo = r.horizontal
+      ? new THREE.BoxGeometry(post, h, WALL)
+      : new THREE.BoxGeometry(WALL, h, post);
 
-      for (let k = 0; k <= n; k++) {
-        const s = a + post / 2 + k * (pw + post);
-        const m = new THREE.Mesh(postGeo, wallMat);
-        m.position.set(wallX(s), h / 2, wallZ(s));
-        res.group.add(m);
-      }
+    if (post > 0) for (let k = 0; k <= n; k++) {
+      const s = a + post / 2 + k * (pw + post);
+      const m = new THREE.Mesh(postGeo, wallMat);
+      m.position.set(wallX(s), h / 2, wallZ(s));
+      res.group.add(m);
     }
 
     const paneGeo = new THREE.PlaneGeometry(pw, h);
@@ -169,13 +172,12 @@ function addGlazing(gl, ctx) {
     if (viewTex) {
       const bw = b - a;
       const mid = (a + b) / 2;
-      const offset = data.windowView.offset ?? 0.05;                  // flush just behind the outer beam face
       const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // unlit, so the view keeps its colour
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw + 0.6, h + 0.6), mat);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), mat);
       back.position.set(
-        r.horizontal ? mid : r.line + r.nx * offset,
+        r.horizontal ? mid : r.line + r.nx * 5,
         h / 2,
-        r.horizontal ? r.line + r.nz * offset : mid
+        r.horizontal ? r.line + r.nz * 5 : mid
       );
       back.rotation.y = rot;
       res.group.add(back);
@@ -184,7 +186,7 @@ function addGlazing(gl, ctx) {
       pending.push(viewTex.then((tex) => {
         if (!tex) return;
         const map = tex.clone();
-        map.repeat.set((bw + 0.6) / every, 1);     // the picture repeats every `repeatEvery` metres
+        map.repeat.set(bw / every, 1);     // the picture repeats every `repeatEvery` metres
         map.needsUpdate = true;
         mat.map = map;
         mat.needsUpdate = true;
@@ -306,7 +308,7 @@ function addConveyor(c, ctx) {
 
 /* A doorway on the outer wall nearest to (x, z), with a sign above it. */
 function addDoor(d, { res }) {
-  const hit = nearestEdge(res.footprint.runs, d.x, d.z);
+  const hit = res.footprint.nearest(d.x, d.z);
   if (!hit) {
     console.warn('No outer wall near door', d);
     return;
@@ -489,7 +491,7 @@ function addArt(item, ctx) {
     mat.map = tex;
     mat.needsUpdate = true;
     res.videos.push({ el, group: g });     // played or paused by distance in main.js
-  } else {
+  } else if (item.src) {
     pending.push(
       textureLoader.loadAsync(item.src).then((tex) => {
         tex.colorSpace = THREE.SRGBColorSpace;
@@ -564,4 +566,207 @@ function addObject(item, ctx) {
       res.pickables.push(pivot);
     }).catch(() => console.warn('Missing model:', item.model))
   );
+}
+
+/* A picture on a wall, cropped to fill its box (centre crop). Unlit, so it keeps its colours. */
+function addMural(m, ctx) {
+  const { res, pending } = ctx;
+  if (m.chain) return addCurvedMural(m, ctx);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(m.w, m.h), mat);
+  mesh.position.set(m.x, m.y ?? m.h / 2, m.z);
+  mesh.rotation.y = m.ry ?? 0;
+  res.group.add(mesh);
+
+  pending.push(textureLoader.loadAsync(m.src).then((tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    const imgA = tex.image.width / tex.image.height;
+    const boxA = m.w / m.h;
+    if (imgA > boxA) {
+      tex.repeat.set(boxA / imgA, 1);
+      tex.offset.set((1 - boxA / imgA) / 2, 0);
+    } else {
+      tex.repeat.set(1, imgA / boxA);
+      tex.offset.set(0, (1 - imgA / boxA) / 2);
+    }
+    mat.map = tex;
+    mat.needsUpdate = true;
+  }).catch(() => console.warn('Missing mural:', m.src)));
+}
+
+/* Centre-crops a texture so it fills a box of the given width/height ratio. */
+function coverCrop(tex, boxA) {
+  const imgA = tex.image.width / tex.image.height;
+  if (imgA > boxA) {
+    tex.repeat.set(boxA / imgA, 1);
+    tex.offset.set((1 - boxA / imgA) / 2, 0);
+  } else {
+    tex.repeat.set(1, imgA / boxA);
+    tex.offset.set(0, (1 - imgA / boxA) / 2);
+  }
+}
+
+/* Soft cloud sprites that drift slowly and fade in with the room. */
+function addMist(count, ctx) {
+  const { res, rects, h, light } = ctx;
+  const mat = new THREE.SpriteMaterial({
+    map: makeGlowTexture(), color: light, transparent: true, opacity: 0, depthWrite: false,
+  });
+  const clouds = [];
+  for (let i = 0; i < count; i++) {
+    const r = rects[Math.floor(Math.random() * rects.length)];
+    const x = r.x + (Math.random() - 0.5) * r.w;
+    const z = r.z + (Math.random() - 0.5) * r.d;
+    if (!res.footprint.has(Math.floor(x), Math.floor(z))) continue;
+    const s = new THREE.Sprite(mat);
+    s.position.set(x, 0.8 + Math.random() * Math.min(1.8, h - 1.5), z);
+    s.scale.setScalar(5 + Math.random() * 4);
+    clouds.push({ s, x, phase: Math.random() * Math.PI * 2 });
+    res.group.add(s);
+  }
+  res.anim.push((tm, ramp) => {
+    mat.opacity = 0.28 * ramp;
+    for (const c of clouds) c.s.position.x = c.x + Math.sin(tm * 0.05 + c.phase) * 1.5;
+  });
+}
+
+/* Radial white gradient used for the mist. */
+function makeGlowTexture() {
+  const c = document.createElement('canvas');
+  c.width = 128;
+  c.height = 128;
+  const g = c.getContext('2d');
+  const grad = g.createRadialGradient(64, 64, 0, 64, 64, 64);
+  grad.addColorStop(0, 'rgba(255,255,255,1)');
+  grad.addColorStop(0.5, 'rgba(255,255,255,0.4)');
+  grad.addColorStop(1, 'rgba(255,255,255,0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, 128, 128);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+/* Walls, floor and ceiling for a room drawn as a polygon. Walls are thin boxes along each edge. */
+function addOutlineShell(ctx) {
+  const { res, t, h, wallMat, data } = ctx;
+  const pts = data.outline;
+  const n = pts.length;
+  const c = centroid(pts);
+
+  for (let i = 0; i < n; i++) {
+    const [ax, az] = pts[i];
+    const [bx, bz] = pts[(i + 1) % n];
+    const dx = bx - ax;
+    const dz = bz - az;
+    const L = Math.hypot(dx, dz);
+    const mx = (ax + bx) / 2;
+    const mz = (az + bz) / 2;
+    let nx = -dz / L;                       // one of the two perpendiculars...
+    let nz = dx / L;
+    if (nx * (c[0] - mx) + nz * (c[1] - mz) < 0) { nx = -nx; nz = -nz; }   // ...the one pointing into the room
+
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(L + WALL, h, WALL), wallMat);
+    wall.position.set(mx + (nx * WALL) / 2, h / 2, mz + (nz * WALL) / 2);
+    wall.rotation.y = Math.atan2(-dz, dx);
+    res.group.add(wall);
+  }
+
+  const floor = new THREE.Mesh(
+    new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, -z)))),
+    new THREE.MeshStandardMaterial({ color: t.floor ?? '#6b5137', roughness: 0.6, side: THREE.DoubleSide })
+  );
+  floor.rotation.x = -Math.PI / 2;
+  floor.position.y = 0.005;
+
+  const ceil = new THREE.Mesh(
+    new THREE.ShapeGeometry(new THREE.Shape(pts.map(([x, z]) => new THREE.Vector2(x, z)))),
+    new THREE.MeshStandardMaterial({ color: t.ceiling ?? '#fbf9f4', roughness: 1, side: THREE.DoubleSide })
+  );
+  ceil.rotation.x = Math.PI / 2;
+  ceil.position.y = h - 0.005;
+
+  res.group.add(floor, ceil);
+}
+
+/* A picture that bends along a run of outline points, so it follows a curved wall. */
+function addCurvedMural(m, ctx) {
+  const { res, pending, data } = ctx;
+  const pts = data.outline.slice(m.chain[0], m.chain[1] + 1);
+  const c = m.center ?? centroid(data.outline);
+  const inset = WALL + 0.05;                // just inside the finished wall face
+
+  const q = pts.map(([x, z]) => {
+    const dx = c[0] - x;
+    const dz = c[1] - z;
+    const d = Math.hypot(dx, dz);
+    return [x + (dx / d) * inset, z + (dz / d) * inset];
+  });
+
+  const cum = [0];
+  for (let i = 1; i < q.length; i++) {
+    cum.push(cum[i - 1] + Math.hypot(q[i][0] - q[i - 1][0], q[i][1] - q[i - 1][1]));
+  }
+  const total = cum[cum.length - 1];
+
+  const pos = [];
+  const uv = [];
+  const y0 = m.y - m.h / 2;
+  const y1 = m.y + m.h / 2;
+  q.forEach(([x, z], i) => {
+    const u = cum[i] / total;
+    pos.push(x, y0, z, x, y1, z);
+    uv.push(u, 0, u, 1);
+  });
+
+  const idx = [];
+  for (let i = 0; i < q.length - 1; i++) {
+    const a = i * 2;
+    idx.push(a, a + 2, a + 1, a + 1, a + 2, a + 3);
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(idx);
+  const mat = new THREE.MeshBasicMaterial({ color: 0xffffff, side: THREE.DoubleSide });
+  res.group.add(new THREE.Mesh(geo, mat));
+
+  pending.push(textureLoader.loadAsync(m.src).then((tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    coverCrop(tex, total / m.h);
+    mat.map = tex;
+    mat.needsUpdate = true;
+  }).catch(() => console.warn('Missing mural:', m.src)));
+}
+
+/* Smoke: puffs that rise from the floor, spread, and fade out, then start again. */
+function addSmoke(count, ctx) {
+  const { res, rects, h, light } = ctx;
+  const tex = makeGlowTexture();
+  const puffs = [];
+  for (let i = 0; i < count; i++) {
+    const r = rects[Math.floor(Math.random() * rects.length)];
+    const x = r.x + (Math.random() - 0.5) * r.w;
+    const z = r.z + (Math.random() - 0.5) * r.d;
+    if (!res.footprint.has(Math.floor(x), Math.floor(z))) continue;
+    const mat = new THREE.SpriteMaterial({
+      map: tex, color: light, transparent: true, opacity: 0, depthWrite: false,
+    });
+    const s = new THREE.Sprite(mat);
+    res.group.add(s);
+    puffs.push({ s, mat, x, z, phase: Math.random(), drift: Math.random() * Math.PI * 2 });
+  }
+  res.anim.push((tm, ramp) => {
+    for (const p of puffs) {
+      const life = (tm * 0.07 + p.phase) % 1;      // one cycle every ~14 s
+      p.s.position.set(
+        p.x + Math.sin(tm * 0.1 + p.drift) * 0.6 * life,
+        0.3 + life * (h - 1.2),
+        p.z + Math.cos(tm * 0.08 + p.drift) * 0.4 * life
+      );
+      p.s.scale.setScalar(1.5 + life * 4);
+      p.mat.opacity = 0.45 * Math.sin(Math.PI * life) * ramp;
+    }
+  });
 }

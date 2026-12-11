@@ -91,6 +91,9 @@ async function enterRoom(id, spawn) {
     const res = await buildRoom(data);
     scene.add(res.group);
     current = { data, res };
+    const look = data.theme ?? {};
+    scene.background = new THREE.Color(look.background ?? '#101312');
+    scene.fog = look.fog ? new THREE.Fog(look.fog.color, look.fog.near ?? 8, look.fog.far ?? 30) : null;
     player.place(spawn.x, spawn.z, spawn.yaw ?? 0);
     armed = false;
     res.bornAt = clock.elapsedTime;

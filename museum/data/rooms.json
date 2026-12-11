@@ -1,49 +1,333 @@
 {
   "start": "terminal",
-  "lighting": { "exposure": 1.3, "fill": 1.0 },
+  "lighting": {
+    "exposure": 1.3,
+    "fill": 1.0
+  },
   "rooms": [
     {
       "id": "terminal",
       "name": "Terminal",
       "height": 6,
       "shape": [
-        { "x": 0, "z": 0, "w": 12, "d": 40 }
+        {
+          "x": 0,
+          "z": 0,
+          "w": 12,
+          "d": 40
+        }
       ],
       "theme": {
-        "wall": "#eef2f3", "ceiling": "#f4f6f7", "floor": "#c3ccd1", "tiles": true,
-        "light": "#f2f8ff", "ambient": 0.9, "roomLight": 45, "spot": 50, "objectSpot": 70, "dust": 60
+        "wall": "#eef2f3",
+        "ceiling": "#f4f6f7",
+        "floor": "#c3ccd1",
+        "tiles": true,
+        "light": "#f2f8ff",
+        "ambient": 0.9,
+        "roomLight": 45,
+        "spot": 50,
+        "objectSpot": 70,
+        "dust": 60
       },
-      "spawn": { "x": -3, "z": -15, "yaw": 3.1416 },
+      "spawn": {
+        "x": -3,
+        "z": -15,
+        "yaw": 3.1416
+      },
       "doors": [
-        { "x": 0, "z": -20, "to": "north-gallery", "label": "North Gallery", "spawn": { "x": 0, "z": 6, "yaw": 0 } },
-        { "x": 6, "z": 10, "to": "north-gallery", "label": "Exit", "spawn": { "x": 0, "z": 6, "yaw": 0 } }
+        {
+          "x": 0,
+          "z": -20,
+          "to": "north-gallery",
+          "label": "North Gallery",
+          "spawn": {
+            "x": 0,
+            "z": 6,
+            "yaw": 0
+          }
+        },
+        {
+          "x": 6,
+          "z": 10,
+          "to": "bromo",
+          "label": "Welcome to Indonesia",
+          "spawn": {
+            "x": 0,
+            "z": 5,
+            "yaw": 0
+          }
+        }
       ],
       "glazing": [
-        { "side": "east", "from": -18, "to": 4, "panel": 3, "post": 0 },
-        { "side": "east", "from": 14, "to": 18, "panel": 3, "post": 0.25 }
+        {
+          "side": "west",
+          "from": -19,
+          "to": 19,
+          "panel": 3,
+          "post": 0
+        }
       ],
-      "windowView": { "src": "art/sunset-view.jpg", "repeatEvery": 8 },
+      "windowView": {
+        "src": "art/sunset-view.jpg",
+        "repeatEvery": 8
+      },
       "conveyors": [
-        { "x": 0, "z": -5.5, "w": 4, "d": 25, "speed": 0.7 }
+        {
+          "x": 0,
+          "z": -5.5,
+          "w": 4,
+          "d": 25,
+          "speed": 0.7
+        }
       ],
       "art": [
-        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": -5.6, "y": 1.8, "z": -12, "ry": 1.5708, "w": 3 },
-        { "type": "image", "src": "art/painting2.jpg", "title": "Painting Two", "x": -5.6, "y": 1.8, "z": 12, "ry": 1.5708, "w": 3 }
+        {
+          "type": "image",
+          "src": "art/painting1.jpg",
+          "title": "Painting One",
+          "x": 5.6,
+          "y": 1.8,
+          "z": -16,
+          "ry": -1.5708,
+          "w": 3
+        },
+        {
+          "type": "image",
+          "src": "art/painting2.jpg",
+          "title": "Painting Two",
+          "x": 5.6,
+          "y": 1.8,
+          "z": -10,
+          "ry": -1.5708,
+          "w": 3
+        },
+        {
+          "title": "Frame",
+          "x": 5.6,
+          "y": 1.8,
+          "z": -4,
+          "ry": -1.5708,
+          "w": 3
+        },
+        {
+          "title": "Frame",
+          "x": 5.6,
+          "y": 1.8,
+          "z": 1,
+          "ry": -1.5708,
+          "w": 3
+        },
+        {
+          "title": "Frame",
+          "x": 5.6,
+          "y": 1.8,
+          "z": 16,
+          "ry": -1.5708,
+          "w": 3
+        }
       ],
       "signs": [
-        { "text": "GATE 15", "x": -5.6, "y": 3, "z": -7, "ry": 1.5708, "w": 1.6, "h": 0.5 },
-        { "text": "GATE 20", "x": -5.6, "y": 3, "z": 7, "ry": 1.5708, "w": 1.6, "h": 0.5 },
-        { "text": "GATE 03", "x": 5.6, "y": 3, "z": -7, "ry": -1.5708, "w": 1.6, "h": 0.5 },
-        { "text": "GATE 23", "x": 5.6, "y": 3, "z": 7, "ry": -1.5708, "w": 1.6, "h": 0.5 }
+        {
+          "text": "GATE 03",
+          "x": 5.6,
+          "y": 3,
+          "z": 6.5,
+          "ry": -1.5708,
+          "w": 1.6,
+          "h": 0.5
+        },
+        {
+          "text": "GATE 23",
+          "x": 5.6,
+          "y": 3,
+          "z": 13.5,
+          "ry": -1.5708,
+          "w": 1.6,
+          "h": 0.5
+        },
+        {
+          "text": "GATE 15",
+          "x": -5.6,
+          "y": 3,
+          "z": 6.5,
+          "ry": 1.5708,
+          "w": 1.6,
+          "h": 0.5
+        },
+        {
+          "text": "GATE 20",
+          "x": -5.6,
+          "y": 3,
+          "z": 13.5,
+          "ry": 1.5708,
+          "w": 1.6,
+          "h": 0.5
+        }
       ],
       "objects": [
         {
           "model": "models/plane.glb",
           "title": "Aircraft",
-          "x": 0, "z": 15,
+          "x": 0,
+          "z": 15,
           "length": 8,
           "ry": 0,
-          "base": { "w": 8, "d": 8, "h": 0.5, "color": "#2a2f33" }
+          "base": {
+            "w": 8,
+            "d": 8,
+            "h": 0.5,
+            "color": "#2a2f33"
+          }
+        }
+      ]
+    },
+    {
+      "id": "bromo",
+      "name": "Mount Bromo",
+      "height": 6,
+      "outline": [
+        [
+          -6,
+          8
+        ],
+        [
+          6,
+          8
+        ],
+        [
+          4.5,
+          -6.362
+        ],
+        [
+          4.015,
+          -6.734
+        ],
+        [
+          3.5,
+          -7.062
+        ],
+        [
+          2.958,
+          -7.344
+        ],
+        [
+          2.394,
+          -7.578
+        ],
+        [
+          1.812,
+          -7.761
+        ],
+        [
+          1.216,
+          -7.894
+        ],
+        [
+          0.61,
+          -7.973
+        ],
+        [
+          0.0,
+          -8.0
+        ],
+        [
+          -0.61,
+          -7.973
+        ],
+        [
+          -1.216,
+          -7.894
+        ],
+        [
+          -1.812,
+          -7.761
+        ],
+        [
+          -2.394,
+          -7.578
+        ],
+        [
+          -2.958,
+          -7.344
+        ],
+        [
+          -3.5,
+          -7.062
+        ],
+        [
+          -4.015,
+          -6.734
+        ],
+        [
+          -4.5,
+          -6.362
+        ]
+      ],
+      "theme": {
+        "wall": "#dfe6ea",
+        "ceiling": "#e8eef2",
+        "floor": "#9a9489",
+        "light": "#e6eef5",
+        "ambient": 0.7,
+        "roomLight": 30,
+        "spot": 45,
+        "objectSpot": 90,
+        "dust": 30,
+        "smoke": 16,
+        "background": "#b9c4cc",
+        "fog": {
+          "color": "#b9c4cc",
+          "near": 10,
+          "far": 40
+        }
+      },
+      "spawn": {
+        "x": 0,
+        "z": 5,
+        "yaw": 0
+      },
+      "doors": [
+        {
+          "x": 0,
+          "z": 8,
+          "to": "terminal",
+          "label": "Terminal",
+          "spawn": {
+            "x": 4.5,
+            "z": 7,
+            "yaw": 1.5708
+          }
+        }
+      ],
+      "murals": [
+        {
+          "src": "art/bromo.jpg",
+          "chain": [
+            2,
+            18
+          ],
+          "center": [
+            0,
+            -1
+          ],
+          "y": 2.8,
+          "h": 5.2
+        }
+      ],
+      "objects": [
+        {
+          "model": "models/jeep.glb",
+          "title": "Jeep",
+          "x": 0,
+          "z": -1,
+          "length": 5,
+          "ry": 0,
+          "base": {
+            "w": 7,
+            "d": 7,
+            "h": 0.5,
+            "color": "#2b2f33"
+          }
         }
       ]
     },
@@ -52,18 +336,53 @@
       "name": "North Gallery",
       "height": 5,
       "shape": [
-        { "x": 0, "z": 0, "w": 20, "d": 20 }
+        {
+          "x": 0,
+          "z": 0,
+          "w": 20,
+          "d": 20
+        }
       ],
       "theme": {
-        "wall": "#2c3d4d", "ceiling": "#e6eef5", "floor": "#2a2a2a",
-        "light": "#cfe6ff", "ambient": 0.8, "roomLight": 35, "spot": 50, "objectSpot": 55, "dust": 60
+        "wall": "#2c3d4d",
+        "ceiling": "#e6eef5",
+        "floor": "#2a2a2a",
+        "light": "#cfe6ff",
+        "ambient": 0.8,
+        "roomLight": 35,
+        "spot": 50,
+        "objectSpot": 55,
+        "dust": 60
       },
-      "spawn": { "x": 0, "z": 6, "yaw": 0 },
+      "spawn": {
+        "x": 0,
+        "z": 6,
+        "yaw": 0
+      },
       "doors": [
-        { "x": 0, "z": 9, "to": "terminal", "label": "Terminal", "spawn": { "x": 0, "z": -17, "yaw": 3.1416 } }
+        {
+          "x": 0,
+          "z": 9,
+          "to": "terminal",
+          "label": "Terminal",
+          "spawn": {
+            "x": 0,
+            "z": -17,
+            "yaw": 3.1416
+          }
+        }
       ],
       "art": [
-        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": 0, "y": 1.8, "z": -9.6, "ry": 0, "w": 3 }
+        {
+          "type": "image",
+          "src": "art/painting1.jpg",
+          "title": "Painting One",
+          "x": 0,
+          "y": 1.8,
+          "z": -9.6,
+          "ry": 0,
+          "w": 3
+        }
       ],
       "objects": []
     }
