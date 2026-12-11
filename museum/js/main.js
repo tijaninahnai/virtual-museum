@@ -1,0 +1,159 @@
+import * as THREE from 'three';
+import { buildRoom, disposeRoom } from './rooms.js';
+import { createPlayer } from './player.js';
+import { fadeIn, fadeOut } from './transition.js';
+import * as viewer from './viewer.js';
+import { createAvatar, bindPanel } from './avatar.js';
+
+/* Renderer, scene, camera */
+const renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+document.body.prepend(renderer.domElement);
+const canvas = renderer.domElement;
+
+const scene = new THREE.Scene();
+scene.background = new THREE.Color(0x0b0d0c);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x3a3a3a, 0.3));   // soft fill so the visitor is never lost
+const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 100);
+const clock = new THREE.Clock();
+
+function resize() {
+  const w = innerWidth;
+  const h = innerHeight;
+  renderer.setSize(w, h);
+  camera.aspect = w / h;
+  camera.fov = h > w ? 80 : 65;     // wider view on portrait phones
+  camera.updateProjectionMatrix();
+}
+addEventListener('resize', resize);
+resize();
+
+/* Room state */
+const roomsById = {};
+const roomName = document.getElementById('roomName');
+let current = null;      // { data, res } for the room on screen
+let busy = false;        // true while fading or loading
+let armed = false;       // doors fire only after stepping out of a doorway
+let nameTimer = 0;
+let videoClock = 0;
+const tmp = new THREE.Vector3();
+
+/* Picking: which artwork is under a screen point */
+const raycaster = new THREE.Raycaster();
+const ndc = new THREE.Vector2();
+
+function pick(x, y) {
+  if (!current) return null;
+  const r = canvas.getBoundingClientRect();
+  ndc.set(((x - r.left) / r.width) * 2 - 1, -((y - r.top) / r.height) * 2 + 1);
+  raycaster.setFromCamera(ndc, camera);
+  let o = raycaster.intersectObjects(current.res.pickables, true)[0]?.object;
+  while (o && !o.userData.art) o = o.parent;
+  return o ? o.userData.art : null;
+}
+
+const avatar = createAvatar(scene, document.getElementById('status'));
+bindPanel(avatar);
+
+const player = createPlayer({
+  canvas,
+  camera,
+  pick,
+  onTap(x, y) {
+    const art = pick(x, y);
+    if (art) viewer.show(art);
+  },
+});
+
+function flashRoomName(text, ms = 2600) {
+  roomName.textContent = text;
+  roomName.classList.add('show');
+  clearTimeout(nameTimer);
+  nameTimer = setTimeout(() => roomName.classList.remove('show'), ms);
+}
+
+/* Leaves the current room (fade out, free memory), builds the target, and fades in. */
+async function enterRoom(id, spawn) {
+  busy = true;
+  try {
+    if (current) {
+      await fadeOut();
+      scene.remove(current.res.group);
+      disposeRoom(current.res);
+      current = null;
+    }
+    const data = roomsById[id];
+    if (!data) throw new Error(`No room with id "${id}"`);
+    const res = await buildRoom(data);
+    scene.add(res.group);
+    current = { data, res };
+    player.place(spawn.x, spawn.z, spawn.yaw ?? 0);
+    armed = false;
+    await fadeIn();
+    flashRoomName(data.name);
+  } catch (err) {
+    console.error(err);
+    await fadeIn();
+    flashRoomName('This room could not be loaded');
+  } finally {
+    busy = false;
+  }
+}
+
+/* Walking into a doorway starts the transition. */
+function checkDoors() {
+  const { x, z } = player.state;
+  const door = (current.data.doors ?? []).find(
+    (d) => Math.hypot(x - d.x, z - d.z) < (d.radius ?? 1)
+  );
+  if (!door) {
+    armed = true;
+    return;
+  }
+  if (armed) {
+    armed = false;
+    enterRoom(door.to, door.spawn);
+  }
+}
+
+/* Plays a video only when the visitor is near it. Several videos at once is the main slowdown on phones. */
+function updateVideos(dt) {
+  videoClock += dt;
+  if (videoClock < 0.25) return;
+  videoClock = 0;
+  for (const v of current.res.videos) {
+    v.group.getWorldPosition(tmp);
+    const near = Math.hypot(tmp.x - player.state.x, tmp.z - player.state.z) < 9;
+    if (near && v.el.paused) v.el.play().catch(() => {});
+    else if (!near && !v.el.paused) v.el.pause();
+  }
+}
+
+function tick() {
+  requestAnimationFrame(tick);
+  const dt = Math.min(clock.getDelta(), 0.05);
+  if (current) {
+    player.setEnabled(!busy && !viewer.isOpen());
+    player.update(dt, { half: current.res.half, avatar: !!avatar.model });
+    avatar.follow(player.state);
+    updateVideos(dt);
+    if (!busy) checkDoors();
+  }
+  renderer.render(scene, camera);
+}
+
+async function boot() {
+  const res = await fetch('data/rooms.json');
+  if (!res.ok) throw new Error(`data/rooms.json returned ${res.status}`);
+  const json = await res.json();
+  json.rooms.forEach((room) => { roomsById[room.id] = room; });
+  avatar.setGender(avatar.look.gender);
+  await enterRoom(json.start, roomsById[json.start].spawn);
+}
+
+tick();
+boot().catch((err) => {
+  console.error(err);
+  fadeIn();
+  flashRoomName('Could not load rooms. Serve this folder with a local server.', 6000);
+});

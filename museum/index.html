@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<title>Virtual Museum</title>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+  }
+}
+</script>
+</head>
+<body>
+
+<p class="hint">Drag to look. Walk with WASD or the arrow keys. Tap artwork to view it.</p>
+
+<div class="pad">
+  <span></span><button data-k="f" aria-label="Forward">▲</button><span></span>
+  <button data-k="l" aria-label="Left">◀</button><button data-k="b" aria-label="Back">▼</button><button data-k="r" aria-label="Right">▶</button>
+</div>
+
+<section class="panel" id="creator" aria-label="Visitor">
+  <h3>Your visitor</h3>
+  <div class="row" data-group="gender">
+    <button class="active" data-value="male">Male</button>
+    <button data-value="female">Female</button>
+  </div>
+  <div class="row" data-group="hair">
+    <button class="active" data-value="Hair_Short">Short</button>
+    <button data-value="Hair_Long">Long</button>
+    <button data-value="Hair_Bun">Bun</button>
+  </div>
+  <div class="row" data-group="outfit">
+    <button class="active" data-value="Outfit_Casual">Casual</button>
+    <button data-value="Outfit_Suit">Suit</button>
+  </div>
+  <label class="row color-row">Outfit color <input type="color" id="color" value="#3b6ea8"></label>
+  <p class="status" id="status" role="status"></p>
+  <button class="primary" id="done">Done</button>
+</section>
+<button class="fab" id="edit" hidden>Customize</button>
+
+<div class="room-name" id="roomName" aria-live="polite"></div>
+<div class="fade on" id="fade"><span>Loading</span></div>
+
+<div class="modal" id="modal" hidden>
+  <figure class="card">
+    <button class="close" id="close" aria-label="Close">×</button>
+    <div class="media" id="media"></div>
+    <figcaption id="title"></figcaption>
+  </figure>
+</div>
+
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

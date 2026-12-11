@@ -1,0 +1,52 @@
+{
+  "start": "hall",
+  "rooms": [
+    {
+      "id": "hall",
+      "name": "Main Hall",
+      "size": 24,
+      "height": 6,
+      "theme": { "wall": "#e9e4da", "floor": "#4a3b2c", "light": "#fff1dc", "ambient": 0.6, "spot": 35 },
+      "spawn": { "x": 0, "z": 6, "yaw": 0 },
+      "doors": [
+        {
+          "x": 0, "z": -11,
+          "to": "north-gallery",
+          "label": "North Gallery",
+          "radius": 1,
+          "spawn": { "x": 0, "z": 6, "yaw": 0 }
+        }
+      ],
+      "art": [
+        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": -6, "y": 1.8, "z": -11.9, "ry": 0, "w": 3.2 },
+        { "type": "image", "src": "art/painting2.jpg", "title": "Painting Two", "x": 6, "y": 1.8, "z": -11.9, "ry": 0, "w": 3.2 },
+        { "type": "video", "src": "art/video1.mp4", "title": "Video Piece", "x": -11.9, "y": 1.8, "z": 0, "ry": 1.5708, "w": 4 },
+        { "type": "image", "src": "art/painting3.jpg", "title": "Painting Three", "x": 11.9, "y": 1.8, "z": -3, "ry": -1.5708, "w": 3 }
+      ],
+      "objects": [
+        { "model": "models/sculpture.glb", "preview": "art/sculpture.jpg", "title": "Sculpture", "x": 0, "z": -5, "height": 1.2 }
+      ]
+    },
+    {
+      "id": "north-gallery",
+      "name": "North Gallery",
+      "size": 20,
+      "height": 5,
+      "theme": { "wall": "#1f2a33", "floor": "#222222", "light": "#bfe0ff", "ambient": 0.4, "spot": 30 },
+      "spawn": { "x": 0, "z": 6, "yaw": 0 },
+      "doors": [
+        {
+          "x": 0, "z": 9,
+          "to": "hall",
+          "label": "Main Hall",
+          "radius": 1,
+          "spawn": { "x": 0, "z": -8, "yaw": 3.1416 }
+        }
+      ],
+      "art": [
+        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": 0, "y": 1.8, "z": -9.9, "ry": 0, "w": 3 }
+      ],
+      "objects": []
+    }
+  ]
+}
