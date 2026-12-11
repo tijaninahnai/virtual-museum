@@ -75,3 +75,24 @@ export function nearestEdge(runs, x, z) {
   }
   return best;
 }
+
+/* Which side of the room a wall run is on. */
+export function sideOf(r) {
+  if (r.horizontal) return r.nz < 0 ? 'north' : 'south';
+  return r.nx < 0 ? 'west' : 'east';
+}
+
+/* Removes the cut intervals from [from, to] and returns the pieces that remain. */
+export function subtract(from, to, cuts) {
+  let pieces = [[from, to]];
+  for (const [c0, c1] of cuts) {
+    pieces = pieces.flatMap(([p0, p1]) => {
+      if (c1 <= p0 || c0 >= p1) return [[p0, p1]];
+      const out = [];
+      if (c0 > p0) out.push([p0, c0]);
+      if (c1 < p1) out.push([c1, p1]);
+      return out;
+    });
+  }
+  return pieces;
+}
