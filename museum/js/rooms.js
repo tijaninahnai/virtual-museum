@@ -1,14 +1,13 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { buildFootprint, nearestEdge, WALL } from './footprint.js';
+import { buildFootprint, nearestEdge, sideOf, subtract, WALL } from './footprint.js';
 
 const textureLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader();
 const isVideo = (src) => /\.(mp4|webm)$/i.test(src);
 
 /* Builds one room from its rooms.json entry. Resolves once images and models have loaded.
-   res.anim holds per-frame functions (time, ramp) that make the room feel alive.
-   ramp goes 0 to 1 as the room fades in, so the lights come up on entry. */
+   res.anim holds per-frame functions (time, ramp). ramp goes 0 to 1 as the room fades in. */
 export async function buildRoom(data) {
   const h = data.height ?? 6;
   const t = data.theme ?? {};
@@ -17,17 +16,40 @@ export async function buildRoom(data) {
 
   const footprint = buildFootprint(rects);
   const group = new THREE.Group();
-  const res = { group, footprint, pickables: [], videos: [], doors: [], anim: [], bornAt: 0 };
+  const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0 };
+
+  // Things visitors can't walk through: objects, plinths and conveyor rails.
+  const blockers = [
+    ...(data.objects ?? []).map((o) => ({ x: o.x, z: o.z, w: o.base?.w ?? 1.4, d: o.base?.d ?? 1.4 })),
+    ...(data.conveyors ?? []).flatMap((c) => [
+      { x: c.x - (c.w / 2 + 0.06), z: c.z, w: 0.12, d: c.d },
+      { x: c.x + (c.w / 2 + 0.06), z: c.z, w: 0.12, d: c.d },
+    ]),
+  ];
+  const floorOnly = footprint.walkable;
+  footprint.walkable = (x, z, r = 0.5) =>
+    floorOnly(x, z, r) &&
+    !blockers.some((b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r);
+
   const ctx = {
-    res, t, h, rects,
+    res, data, t, h, rects,
     light: new THREE.Color(t.light ?? '#ffffff'),
+    wallMat: new THREE.MeshStandardMaterial({ color: t.wall ?? '#f1ece2', roughness: 0.95 }),
+    glassMat: new THREE.MeshStandardMaterial({
+      color: 0xaed4e6, transparent: true, opacity: 0.16, roughness: 0.05,
+      side: THREE.DoubleSide, depthWrite: false,
+    }),
+    viewTex: data.windowView ? loadView(data.windowView) : null,
     pending: [],
   };
 
   addShell(ctx);
+  (data.glazing ?? []).forEach((gl) => addGlazing(gl, ctx));
   addRoomLights(ctx);
   addDust(ctx);
+  (data.conveyors ?? []).forEach((c) => addConveyor(c, ctx));
   (data.doors ?? []).forEach((d) => addDoor(d, ctx));
+  (data.signs ?? []).forEach((s) => addSign(s, ctx));
   (data.art ?? []).forEach((item) => addArt(item, ctx));
   (data.objects ?? []).forEach((item) => addObject(item, ctx));
 
@@ -52,25 +74,45 @@ export function disposeRoom(res) {
   });
 }
 
-/* Walls around the outer edge, plus a floor and ceiling for every rectangle. */
-function addShell({ res, t, h, rects }) {
-  const wallMat = new THREE.MeshStandardMaterial({ color: t.wall ?? '#f1ece2', roughness: 0.95 });
-  const floorMat = new THREE.MeshStandardMaterial({ color: t.floor ?? '#6b5137', roughness: 0.6 });
-  const ceilMat = new THREE.MeshStandardMaterial({ color: t.ceiling ?? '#fbf9f4', roughness: 1 });
+/* Walls around the outer edge (with any glazing cut out), plus a floor and ceiling per rectangle. */
+function addShell(ctx) {
+  const { res, t, h, rects, wallMat, data } = ctx;
+  const glazing = data.glazing ?? [];
 
   for (const r of res.footprint.runs) {
-    const len = r.to - r.from;
-    const mesh = new THREE.Mesh(
-      r.horizontal ? new THREE.BoxGeometry(len, h, WALL) : new THREE.BoxGeometry(WALL, h, len),
-      wallMat
-    );
-    const mid = (r.from + r.to) / 2;
-    if (r.horizontal) mesh.position.set(mid, h / 2, r.line - (r.nz * WALL) / 2);
-    else mesh.position.set(r.line - (r.nx * WALL) / 2, h / 2, mid);
-    res.group.add(mesh);
+    const holes = glazing
+      .filter((g) => sideOf(r) === g.side)
+      .map((g) => [Math.max(r.from, g.from), Math.min(r.to, g.to)])
+      .filter(([a, b]) => b > a);
+
+    for (const [p0, p1] of subtract(r.from, r.to, holes)) {
+      const len = p1 - p0;
+      const mid = (p0 + p1) / 2;
+      const mesh = new THREE.Mesh(
+        r.horizontal ? new THREE.BoxGeometry(len, h, WALL) : new THREE.BoxGeometry(WALL, h, len),
+        wallMat
+      );
+      if (r.horizontal) mesh.position.set(mid, h / 2, r.line - (r.nz * WALL) / 2);
+      else mesh.position.set(r.line - (r.nx * WALL) / 2, h / 2, mid);
+      res.group.add(mesh);
+    }
   }
 
+  const tile = t.tiles ? makeTileTexture() : null;
+  const ceilMat = new THREE.MeshStandardMaterial({ color: t.ceiling ?? '#fbf9f4', roughness: 1 });
+
   for (const r of rects) {
+    const floorMat = new THREE.MeshStandardMaterial({
+      color: tile ? '#ffffff' : (t.floor ?? '#6b5137'),
+      roughness: tile ? 0.4 : 0.6,
+    });
+    if (tile) {
+      const map = tile.clone();
+      map.repeat.set(r.w / 1.2, r.d / 1.2);     // 1.2 m tiles
+      map.needsUpdate = true;
+      floorMat.map = map;
+    }
+
     // Floor sits 5 mm above y = 0 and ceiling 5 mm below the wall tops, so no two faces share a plane (no flicker).
     const floor = new THREE.Mesh(new THREE.PlaneGeometry(r.w, r.d), floorMat);
     floor.rotation.x = -Math.PI / 2;
@@ -82,6 +124,84 @@ function addShell({ res, t, h, rects }) {
 
     res.group.add(floor, ceil);
   }
+}
+
+/* Floor-to-ceiling glass on one wall, split by thin posts, with the window view outside. */
+function addGlazing(gl, ctx) {
+  const { res, h, wallMat, glassMat, viewTex, pending, data } = ctx;
+  const panel = gl.panel ?? 3;
+  const post = gl.post ?? 0.25;
+
+  for (const r of res.footprint.runs) {
+    if (sideOf(r) !== gl.side) continue;
+    const a = Math.max(r.from, gl.from);
+    const b = Math.min(r.to, gl.to);
+    if (b - a < 0.01) continue;
+
+    const rot = Math.atan2(-r.nx, -r.nz);                       // faces into the room
+    const wallX = (s) => (r.horizontal ? s : r.line - (r.nx * WALL) / 2);
+    const wallZ = (s) => (r.horizontal ? r.line - (r.nz * WALL) / 2 : s);
+
+    const n = Math.max(1, Math.round((b - a) / (panel + post)));
+    const pw = (b - a - (n + 1) * post) / n;
+    const postGeo = r.horizontal
+      ? new THREE.BoxGeometry(post, h, WALL)
+      : new THREE.BoxGeometry(WALL, h, post);
+
+    for (let k = 0; k <= n; k++) {
+      const s = a + post / 2 + k * (pw + post);
+      const m = new THREE.Mesh(postGeo, wallMat);
+      m.position.set(wallX(s), h / 2, wallZ(s));
+      res.group.add(m);
+    }
+
+    const paneGeo = new THREE.PlaneGeometry(pw, h);
+    for (let k = 0; k < n; k++) {
+      const s = a + post + k * (pw + post) + pw / 2;
+      const pane = new THREE.Mesh(paneGeo, glassMat);
+      pane.position.set(wallX(s), h / 2, wallZ(s));
+      pane.rotation.y = rot;
+      res.group.add(pane);
+    }
+
+    if (viewTex) {
+      const bw = b - a;
+      const mid = (a + b) / 2;
+      const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // unlit, so the view keeps its colour
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, h), mat);
+      back.position.set(
+        r.horizontal ? mid : r.line + r.nx * 5,
+        h / 2,
+        r.horizontal ? r.line + r.nz * 5 : mid
+      );
+      back.rotation.y = rot;
+      res.group.add(back);
+
+      const every = data.windowView.repeatEvery ?? 8;
+      pending.push(viewTex.then((tex) => {
+        if (!tex) return;
+        const map = tex.clone();
+        map.repeat.set(bw / every, 1);     // the picture repeats every `repeatEvery` metres
+        map.needsUpdate = true;
+        mat.map = map;
+        mat.needsUpdate = true;
+      }));
+    }
+  }
+}
+
+/* Loads the window view once. Mirrored repeats hide the seams, and mipmaps are off to keep it light. */
+function loadView(view) {
+  return textureLoader.loadAsync(view.src).then((tex) => {
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.wrapS = tex.wrapT = THREE.MirroredRepeatWrapping;
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    return tex;
+  }).catch(() => {
+    console.warn('Missing window view:', view.src);
+    return null;
+  });
 }
 
 /* Ceiling light panels on a grid, plus one soft point light per rectangle. */
@@ -155,6 +275,32 @@ function addDust({ res, t, h, rects, light }) {
   });
 }
 
+/* A moving walkway down the middle. Its surface scrolls, and standing on it carries the visitor along. */
+function addConveyor(c, ctx) {
+  const { res } = ctx;
+  const tex = makeRibTexture();
+  tex.repeat.set(1, c.d / 0.8);                  // one rib every 0.8 m
+  tex.needsUpdate = true;
+
+  const belt = new THREE.Mesh(
+    new THREE.PlaneGeometry(c.w, c.d),
+    new THREE.MeshStandardMaterial({ map: tex, roughness: 0.8 })
+  );
+  belt.rotation.x = -Math.PI / 2;
+  belt.position.set(c.x, 0.012, c.z);
+  res.group.add(belt);
+
+  const railMat = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.4, metalness: 0.3 });
+  for (const side of [-1, 1]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.6, c.d), railMat);
+    rail.position.set(c.x + side * (c.w / 2 + 0.06), 0.3, c.z);
+    res.group.add(rail);
+  }
+
+  res.conveyors.push(c);
+  res.anim.push((tm) => { tex.offset.y = (tm * c.speed / 0.8) % 1; });
+}
+
 /* A doorway on the outer wall nearest to (x, z), with a sign above it. */
 function addDoor(d, { res }) {
   const hit = nearestEdge(res.footprint.runs, d.x, d.z);
@@ -195,6 +341,51 @@ function addDoor(d, { res }) {
   });
 }
 
+/* A departure-board style plaque hung on a wall. */
+function addSign(s, { res }) {
+  const board = makeBoard(s.text, s.w ?? 1.6, s.h ?? 0.5);
+  board.position.set(s.x, s.y ?? 3, s.z);
+  board.rotation.y = s.ry ?? 0;
+  res.group.add(board);
+}
+
+/* Dark board with amber text, like the flight boards. */
+function makeBoard(text, w, h) {
+  const group = new THREE.Group();
+  const back = new THREE.Mesh(
+    new THREE.BoxGeometry(w + 0.1, h + 0.1, 0.05),
+    new THREE.MeshStandardMaterial({ color: 0x1a1d20, roughness: 0.6 })
+  );
+
+  const c = document.createElement('canvas');
+  c.width = 512;
+  c.height = Math.round((512 * h) / w);
+  const g = c.getContext('2d');
+  g.fillStyle = '#0d0f10';
+  g.fillRect(0, 0, c.width, c.height);
+  g.fillStyle = '#ffc857';
+  g.textAlign = 'center';
+  g.textBaseline = 'middle';
+
+  let size = c.height * 0.55;
+  g.font = `700 ${size}px system-ui, sans-serif`;
+  const tw = g.measureText(text).width;
+  const max = c.width * 0.86;
+  if (tw > max) {
+    size = Math.floor((size * max) / tw);
+    g.font = `700 ${size}px system-ui, sans-serif`;
+  }
+  g.fillText(text, c.width / 2, c.height / 2 + 2);
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  const face = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
+  face.position.z = 0.03;
+
+  group.add(back, face);
+  return group;
+}
+
 /* Text on a canvas, used for door signs. */
 function makeSign(text) {
   const c = document.createElement('canvas');
@@ -223,6 +414,39 @@ function makeSign(text) {
     new THREE.PlaneGeometry(2.2, 0.55),
     new THREE.MeshBasicMaterial({ map: tex })
   );
+}
+
+/* Light floor tiles with grout lines. */
+function makeTileTexture() {
+  const c = document.createElement('canvas');
+  c.width = 256;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#d6dde1';
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#8c979d';
+  g.lineWidth = 6;
+  g.strokeRect(0, 0, 256, 256);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
+}
+
+/* Dark belt with light ribs across it. */
+function makeRibTexture() {
+  const c = document.createElement('canvas');
+  c.width = 64;
+  c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#3a4147';
+  g.fillRect(0, 0, 64, 256);
+  g.fillStyle = '#7b858c';
+  g.fillRect(0, 0, 64, 52);
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+  return tex;
 }
 
 /* An image or video in a frame, with its own spotlight that breathes slightly. */
@@ -286,35 +510,55 @@ function addArt(item, ctx) {
   res.pickables.push(g);
 }
 
-/* A 3D model on a plinth, scaled to the height in rooms.json, lit from above. */
+/* A 3D model on a plinth or base, lit from above. `length` fits its largest side (use it for vehicles), `height` fits its height. */
 function addObject(item, ctx) {
   const { res, t, h, light, pending } = ctx;
-  const height = item.height ?? 1.2;
+  const topY = item.base ? item.base.h : 1;
 
-  const plinth = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.6, 0.7, 1, 48),
-    new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.3 })
-  );
-  plinth.position.set(item.x, 0.5, item.z);
+  if (item.base) {
+    const b = item.base;
+    const block = new THREE.Mesh(
+      new THREE.BoxGeometry(b.w, b.h, b.d),
+      new THREE.MeshStandardMaterial({ color: b.color ?? '#2a2d30', roughness: 0.5 })
+    );
+    block.position.set(item.x, b.h / 2, item.z);
+    res.group.add(block);
+  } else {
+    const plinth = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.6, 0.7, 1, 48),
+      new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.3 })
+    );
+    plinth.position.set(item.x, 0.5, item.z);
+    res.group.add(plinth);
+  }
 
   const spot = new THREE.SpotLight(light, 0, 10, Math.PI / 9, 0.6, 1.5);
   spot.position.set(item.x, h - 0.6, item.z);
-  spot.target.position.set(item.x, 1.4, item.z);
+  spot.target.position.set(item.x, topY + 0.5, item.z);
   const base = t.objectSpot ?? 60;
   res.anim.push((_, ramp) => { spot.intensity = base * ramp; });
-
-  res.group.add(plinth, spot, spot.target);
+  res.group.add(spot, spot.target);
 
   pending.push(
     gltfLoader.loadAsync(item.model).then((gltf) => {
       const model = gltf.scene;
       const box = new THREE.Box3().setFromObject(model);
-      const k = height / box.getSize(new THREE.Vector3()).y;
+      const size = box.getSize(new THREE.Vector3());
+      const center = box.getCenter(new THREE.Vector3());
+      const k = item.length
+        ? item.length / Math.max(size.x, size.y, size.z)
+        : (item.height ?? 1.2) / size.y;
+
       model.scale.setScalar(k);
-      model.position.set(item.x, 1 - box.min.y * k, item.z);   // stands on the plinth top (y = 1)
-      model.userData.art = item;
-      res.group.add(model);
-      res.pickables.push(model);
+      model.position.set(-center.x * k, -box.min.y * k, -center.z * k);   // centred on the pivot, standing on it
+
+      const pivot = new THREE.Group();
+      pivot.position.set(item.x, topY, item.z);
+      pivot.rotation.y = item.ry ?? 0;
+      pivot.add(model);
+      pivot.userData.art = item;
+      res.group.add(pivot);
+      res.pickables.push(pivot);
     }).catch(() => console.warn('Missing model:', item.model))
   );
 }
