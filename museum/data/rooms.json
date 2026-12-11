@@ -24,7 +24,7 @@
       ],
       "windowView": { "src": "art/sunset-view.jpg", "repeatEvery": 8 },
       "conveyors": [
-        { "x": 0, "z": -5.5, "w": 4, "d": 0, "speed": 0.7 }
+        { "x": 0, "z": 10, "w": 4, "d": 100, "speed": 0.7 }
       ],
       "art": [
         { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": -5.6, "y": 1.8, "z": -12, "ry": 1.5708, "w": 3 },
