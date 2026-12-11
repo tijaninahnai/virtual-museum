@@ -9,9 +9,9 @@ const KEYS = {
 };
 const clamp = THREE.MathUtils.clamp;
 
-/* Owns the camera and walking: keyboard, on-screen pad, drag to look, and tap detection. */
+/* Owns the camera and walking: keyboard, on-screen pad, drag to look, tap detection, and head bob. */
 export function createPlayer({ canvas, camera, pick, onTap }) {
-  const state = { x: 0, z: 6, yaw: 0, pitch: 0 };
+  const state = { x: 0, z: 6, yaw: 0, pitch: 0, stride: 0, moving: 0, breath: 0 };
   const input = { f: 0, b: 0, l: 0, r: 0 };
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0 };
   let enabled = true;
@@ -63,7 +63,6 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
   });
   canvas.addEventListener('pointercancel', () => { drag.on = false; });
 
-  /* Put the player somewhere, e.g. on entering a room. */
   function place(x, z, yaw = 0) {
     Object.assign(state, { x, z, yaw });
   }
@@ -72,9 +71,9 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
     enabled = value;
   }
 
-  /* Moves, clamps to the room, and positions the camera.
-     avatar = true switches to third person (the character is visible). */
-  function update(dt, { half, avatar }) {
+  /* Moves against the room's floor shape, sliding along walls, then places the camera.
+     avatar = true switches to third person, with the camera pulled in near walls. */
+  function update(dt, { walkable, avatar }) {
     if (!enabled) Object.keys(input).forEach((k) => (input[k] = 0));
 
     const forward = input.f - input.b;
@@ -84,25 +83,26 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
     const mx = -sin * forward + cos * strafe;
     const mz = -cos * forward - sin * strafe;
     const len = Math.hypot(mx, mz);
-    if (len > 0) {
-      state.x += (mx / len) * SPEED * dt;
-      state.z += (mz / len) * SPEED * dt;
-    }
+    const step = len > 0 ? (SPEED * dt) / len : 0;
 
-    const lim = half - 0.6;                // walls stop the body, not the camera
-    state.x = clamp(state.x, -lim, lim);
-    state.z = clamp(state.z, -lim, lim);
+    const nx = state.x + mx * step;
+    const nz = state.z + mz * step;
+    if (walkable(nx, state.z)) state.x = nx;     // each axis is tried on its own, so you slide along walls
+    if (walkable(state.x, nz)) state.z = nz;
+
+    state.breath += dt;
+    state.stride += dt * 9;
+    state.moving += ((len > 0 ? 1 : 0) - state.moving) * Math.min(1, dt * 8);
+    const bob = Math.sin(state.stride) * 0.035 * state.moving
+              + Math.sin(state.breath * 1.6) * 0.008;
 
     if (avatar) {
-      const cl = half - 0.4;
-      camera.position.set(
-        clamp(state.x + sin * 3.5, -cl, cl),
-        2.4,
-        clamp(state.z + cos * 3.5, -cl, cl)
-      );
+      let d = 3.5;
+      while (d > 0.8 && !walkable(state.x + sin * d, state.z + cos * d, 0.3)) d -= 0.2;
+      camera.position.set(state.x + sin * d, 2.4 + bob, state.z + cos * d);
       camera.lookAt(state.x, 1.4, state.z);
     } else {
-      camera.position.set(state.x, 1.6, state.z);
+      camera.position.set(state.x, 1.6 + bob, state.z);
       camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
     }
   }
