@@ -121,6 +121,17 @@ function checkDoors() {
   }
 }
 
+/* A moving walkway carries the visitor while they stand on it. */
+function carryOnConveyors(dt, res) {
+  const s = player.state;
+  for (const c of res.conveyors) {
+    if (Math.abs(s.x - c.x) < c.w / 2 && Math.abs(s.z - c.z) < c.d / 2) {
+      const nz = s.z + c.speed * dt;
+      if (res.footprint.walkable(s.x, nz)) s.z = nz;
+    }
+  }
+}
+
 /* Plays a video only when the visitor is near it. Several videos at once is the main slowdown on phones. */
 function updateVideos(dt) {
   videoClock += dt;
@@ -144,8 +155,10 @@ function tick() {
     const rampRaw = THREE.MathUtils.clamp((t - res.bornAt) / 1.6, 0, 1);
     const ramp = 1 - Math.pow(1 - rampRaw, 3);        // ease-out
 
-    player.setEnabled(!busy && !viewer.isOpen());
+    const free = !busy && !viewer.isOpen();
+    player.setEnabled(free);
     player.update(dt, { walkable: res.footprint.walkable, avatar: !!avatar.model });
+    if (free) carryOnConveyors(dt, res);
     avatar.follow(player.state);
     updateVideos(dt);
     res.anim.forEach((fn) => fn(t, ramp));
@@ -169,7 +182,6 @@ async function boot() {
   await enterRoom(json.start, roomsById[json.start].spawn);
 }
 
-resize();
 tick();
 boot().catch((err) => {
   console.error(err);
