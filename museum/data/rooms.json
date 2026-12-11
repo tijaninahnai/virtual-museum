@@ -1,50 +1,69 @@
 {
-  "start": "hall",
+  "start": "terminal",
+  "lighting": { "exposure": 1.3, "fill": 1.0 },
   "rooms": [
     {
-      "id": "hall",
-      "name": "Main Hall",
-      "size": 24,
+      "id": "terminal",
+      "name": "Terminal",
       "height": 6,
-      "theme": { "wall": "#e9e4da", "floor": "#4a3b2c", "light": "#fff1dc", "ambient": 0.6, "spot": 35 },
-      "spawn": { "x": 0, "z": 6, "yaw": 0 },
+      "shape": [
+        { "x": 0, "z": 0, "w": 12, "d": 40 }
+      ],
+      "theme": {
+        "wall": "#eef2f3", "ceiling": "#f4f6f7", "floor": "#c3ccd1", "tiles": true,
+        "light": "#f2f8ff", "ambient": 0.9, "roomLight": 45, "spot": 50, "objectSpot": 70, "dust": 60
+      },
+      "spawn": { "x": -3, "z": -15, "yaw": 3.1416 },
       "doors": [
-        {
-          "x": 0, "z": -11,
-          "to": "north-gallery",
-          "label": "North Gallery",
-          "radius": 1,
-          "spawn": { "x": 0, "z": 6, "yaw": 0 }
-        }
+        { "x": 0, "z": -20, "to": "north-gallery", "label": "North Gallery", "spawn": { "x": 0, "z": 6, "yaw": 0 } },
+        { "x": 6, "z": 10, "to": "north-gallery", "label": "Exit", "spawn": { "x": 0, "z": 6, "yaw": 0 } }
+      ],
+      "glazing": [
+        { "side": "east", "from": -18, "to": 4, "panel": 3, "post": 0.25 },
+        { "side": "east", "from": 14, "to": 18, "panel": 3, "post": 0.25 }
+      ],
+      "windowView": { "src": "art/sunset-view.jpg", "repeatEvery": 8 },
+      "conveyors": [
+        { "x": 0, "z": -5.5, "w": 4, "d": 25, "speed": 0.7 }
       ],
       "art": [
-        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": -6, "y": 1.8, "z": -11.9, "ry": 0, "w": 3.2 },
-        { "type": "image", "src": "art/painting2.jpg", "title": "Painting Two", "x": 6, "y": 1.8, "z": -11.9, "ry": 0, "w": 3.2 },
-        { "type": "video", "src": "art/video1.mp4", "title": "Video Piece", "x": -11.9, "y": 1.8, "z": 0, "ry": 1.5708, "w": 4 },
-        { "type": "image", "src": "art/painting3.jpg", "title": "Painting Three", "x": 11.9, "y": 1.8, "z": -3, "ry": -1.5708, "w": 3 }
+        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": -5.6, "y": 1.8, "z": -12, "ry": 1.5708, "w": 3 },
+        { "type": "image", "src": "art/painting2.jpg", "title": "Painting Two", "x": -5.6, "y": 1.8, "z": 12, "ry": 1.5708, "w": 3 }
+      ],
+      "signs": [
+        { "text": "GATE 15", "x": -5.6, "y": 3, "z": -7, "ry": 1.5708, "w": 1.6, "h": 0.5 },
+        { "text": "GATE 20", "x": -5.6, "y": 3, "z": 7, "ry": 1.5708, "w": 1.6, "h": 0.5 },
+        { "text": "GATE 03", "x": 5.6, "y": 3, "z": -7, "ry": -1.5708, "w": 1.6, "h": 0.5 },
+        { "text": "GATE 23", "x": 5.6, "y": 3, "z": 7, "ry": -1.5708, "w": 1.6, "h": 0.5 }
       ],
       "objects": [
-        { "model": "models/sculpture.glb", "preview": "art/sculpture.jpg", "title": "Sculpture", "x": 0, "z": -5, "height": 1.2 }
+        {
+          "model": "models/plane.glb",
+          "title": "Aircraft",
+          "x": 0, "z": 15,
+          "length": 8,
+          "ry": 0,
+          "base": { "w": 8, "d": 8, "h": 0.5, "color": "#2a2f33" }
+        }
       ]
     },
     {
       "id": "north-gallery",
       "name": "North Gallery",
-      "size": 20,
       "height": 5,
-      "theme": { "wall": "#1f2a33", "floor": "#222222", "light": "#bfe0ff", "ambient": 0.4, "spot": 30 },
+      "shape": [
+        { "x": 0, "z": 0, "w": 20, "d": 20 }
+      ],
+      "theme": {
+        "wall": "#2c3d4d", "ceiling": "#e6eef5", "floor": "#2a2a2a",
+        "light": "#cfe6ff", "ambient": 0.8, "roomLight": 35, "spot": 50, "objectSpot": 55, "dust": 60
+      },
       "spawn": { "x": 0, "z": 6, "yaw": 0 },
       "doors": [
-        {
-          "x": 0, "z": 9,
-          "to": "hall",
-          "label": "Main Hall",
-          "radius": 1,
-          "spawn": { "x": 0, "z": -8, "yaw": 3.1416 }
-        }
+        { "x": 0, "z": 9, "to": "terminal", "label": "Terminal", "spawn": { "x": 0, "z": -17, "yaw": 3.1416 } }
       ],
       "art": [
-        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": 0, "y": 1.8, "z": -9.9, "ry": 0, "w": 3 }
+        { "type": "image", "src": "art/painting1.jpg", "title": "Painting One", "x": 0, "y": 1.8, "z": -9.6, "ry": 0, "w": 3 }
       ],
       "objects": []
     }
