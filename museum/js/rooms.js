@@ -144,15 +144,17 @@ function addGlazing(gl, ctx) {
 
     const n = Math.max(1, Math.round((b - a) / (panel + post)));
     const pw = (b - a - (n + 1) * post) / n;
-    const postGeo = r.horizontal
-      ? new THREE.BoxGeometry(post, h, WALL)
-      : new THREE.BoxGeometry(WALL, h, post);
+    if (post > 0) {
+      const postGeo = r.horizontal
+        ? new THREE.BoxGeometry(post, h, WALL)
+        : new THREE.BoxGeometry(WALL, h, post);
 
-    for (let k = 0; k <= n; k++) {
-      const s = a + post / 2 + k * (pw + post);
-      const m = new THREE.Mesh(postGeo, wallMat);
-      m.position.set(wallX(s), h / 2, wallZ(s));
-      res.group.add(m);
+      for (let k = 0; k <= n; k++) {
+        const s = a + post / 2 + k * (pw + post);
+        const m = new THREE.Mesh(postGeo, wallMat);
+        m.position.set(wallX(s), h / 2, wallZ(s));
+        res.group.add(m);
+      }
     }
 
     const paneGeo = new THREE.PlaneGeometry(pw, h);
