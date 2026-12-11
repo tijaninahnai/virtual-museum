@@ -19,7 +19,7 @@
         { "x": 6, "z": 10, "to": "north-gallery", "label": "Exit", "spawn": { "x": 0, "z": 6, "yaw": 0 } }
       ],
       "glazing": [
-        { "side": "east", "from": -18, "to": 4, "panel": 3, "post": 0.25 },
+        { "side": "east", "from": -18, "to": 4, "panel": 3, "post": 0 },
         { "side": "east", "from": 14, "to": 18, "panel": 3, "post": 0.25 }
       ],
       "windowView": { "src": "art/sunset-view.jpg", "repeatEvery": 8 },
