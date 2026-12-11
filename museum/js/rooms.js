@@ -27,6 +27,7 @@ export async function buildRoom(data) {
   );
   floor.rotation.x = -Math.PI / 2;
 
+   floor.position.y = 0.005;
   group.add(shell, floor, new THREE.AmbientLight(0xffffff, t.ambient ?? 0.6));
   (data.doors ?? []).forEach((d) => group.add(makeDoor(d, half)));
   (data.art ?? []).forEach((item) => addArt(item, ctx));
