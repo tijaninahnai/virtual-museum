@@ -19,9 +19,26 @@ export async function buildRoom(data) {
   const footprint = data.outline ? outlineFootprint(data.outline) : buildFootprint(rects);
   const group = new THREE.Group();
   const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0 };
+  const ramps = data.ramps ?? [];
+  const platforms = data.platforms ?? [];
+  // Height of the floor at (x, z). y is where the visitor already is, so they stay up on a platform
+  // and only come down by walking off its edge or back down the ramp.
+  res.groundY = (x, z, y) => {
+    for (const r of ramps) {
+      if (Math.abs(x - r.x) <= r.w / 2 && z <= Math.max(r.z0, r.z1) && z >= Math.min(r.z0, r.z1)) {
+        return r.from + ((r.to - r.from) * (z - r.z0)) / (r.z1 - r.z0);
+      }
+    }
+    for (const p of platforms) {
+      if (Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2 && y >= p.y - 0.5) return p.y;
+    }
+    return 0;
+  };
 
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
+    ...(data.props ?? []).filter((p) => p.block).map((p) => ({ x: p.x, z: p.z, w: p.block.w, d: p.block.d })),
+    ...(data.platforms ?? []).flatMap((p) => (p.columns ?? []).map(([x, z]) => ({ x, z, w: 0.6, d: 0.6 }))),
     ...(data.pools ?? []).map((p) => ({ x: p.x, z: p.z, w: p.w, d: p.d })),
     ...(data.plants ?? []).filter((p) => p.block ?? (p.type === 'cactus' || p.type === 'rock')).map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
     ...(data.objects ?? []).map((o) => ({ x: o.x, z: o.z, w: o.base?.w ?? 1.4, d: o.base?.d ?? 1.4 })),
@@ -48,6 +65,7 @@ export async function buildRoom(data) {
   };
 
   addShell(ctx);
+  addPlatforms(ctx);
   (data.glazing ?? []).forEach((gl) => addGlazing(gl, ctx));
   addRoomLights(ctx);
   addDust(ctx);
@@ -59,6 +77,8 @@ export async function buildRoom(data) {
   (data.art ?? []).forEach((item) => addArt(item, ctx));
   (data.objects ?? []).forEach((item) => addObject(item, ctx));
   (data.plants ?? []).forEach((p) => addPlant(p, ctx));
+  (data.props ?? []).forEach((p) => addProp(p, ctx));
+  (data.vents ?? []).forEach((v) => addVent(v, ctx));
   (data.pools ?? []).forEach((p) => addPool(p, ctx));
   (data.flames ?? []).forEach((f) => addFlame(f, ctx));
 
@@ -355,11 +375,23 @@ function addDoor(d, { res }) {
 }
 
 /* A departure-board style plaque hung on a wall. */
-function addSign(s, { res }) {
+function addSign(s, { res, h }) {
   const board = makeBoard(s.text, s.w ?? 1.6, s.h ?? 0.5);
   board.position.set(s.x, s.y ?? 3, s.z);
   board.rotation.y = s.ry ?? 0;
   res.group.add(board);
+
+  if (s.hang) {   // hung from the ceiling on two rods, so it reads as mounted
+    const top = (s.y ?? 3) + (s.h ?? 0.5) / 2 + 0.05;
+    const len = h - top;
+    const alongZ = Math.abs(Math.sin(s.ry ?? 0)) > 0.5;
+    const rodMat = new THREE.MeshStandardMaterial({ color: 0x9aa0a6, metalness: 0.6, roughness: 0.4 });
+    for (const off of [-0.6, 0.6]) {
+      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, len, 8), rodMat);
+      rod.position.set(alongZ ? s.x : s.x + off, top + len / 2, alongZ ? s.z + off : s.z);
+      res.group.add(rod);
+    }
+  }
 }
 
 /* Dark board with amber text, like the flight boards. */
@@ -931,5 +963,96 @@ function addFlame(f, { res }) {
     }
     mat.opacity = 0.8 * ramp;
     light.intensity = 3 * ramp * flick;
+  });
+}
+
+/* Raised platforms (a slab on columns) and ramps that climb to them. */
+function addPlatforms({ res, data }) {
+  for (const p of data.platforms ?? []) {
+    const slab = new THREE.Mesh(
+      new THREE.BoxGeometry(p.w, 0.3, p.d),
+      new THREE.MeshStandardMaterial({ color: p.color ?? '#3a3430', roughness: 0.8 })
+    );
+    slab.position.set(p.x, p.y - 0.15, p.z);
+    res.group.add(slab);
+
+    for (const [x, z] of p.columns ?? []) {
+      const col = new THREE.Mesh(
+        new THREE.BoxGeometry(0.6, p.y, 0.6),
+        new THREE.MeshStandardMaterial({ color: p.color ?? '#3a3430', roughness: 0.9 })
+      );
+      col.position.set(x, p.y / 2, z);
+      res.group.add(col);
+    }
+  }
+
+  for (const r of data.ramps ?? []) {
+    const dy = r.to - r.from;
+    const dz = r.z1 - r.z0;
+    const ramp = new THREE.Mesh(
+      new THREE.PlaneGeometry(r.w, Math.hypot(dy, dz)),
+      new THREE.MeshStandardMaterial({ color: r.color ?? '#2b2622', roughness: 0.95, side: THREE.DoubleSide })
+    );
+    ramp.rotation.x = Math.atan2(dz, dy);
+    ramp.position.set(r.x, (r.from + r.to) / 2, (r.z0 + r.z1) / 2);
+    res.group.add(ramp);
+  }
+}
+
+/* A 3D model used as scenery: no plinth, no spotlight. Optional `block` makes it solid. */
+function addProp(p, { res, pending }) {
+  pending.push(gltfLoader.loadAsync(p.model).then((gltf) => {
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const k = p.length ? p.length / Math.max(size.x, size.y, size.z) : (p.height ?? 1) / size.y;
+    model.scale.setScalar(k);
+    model.position.set(-center.x * k, -box.min.y * k, -center.z * k);
+    const pivot = new THREE.Group();
+    pivot.position.set(p.x, 0, p.z);
+    pivot.rotation.y = p.ry ?? 0;
+    pivot.add(model);
+    res.group.add(pivot);
+  }).catch(() => console.warn('Missing prop:', p.model)));
+}
+
+/* Gas rising from a vent: small bubbles that swell and pop, and slow pale clouds. */
+function addVent(v, { res }) {
+  const tex = makeGlowTexture();
+  const bubbleMat = new THREE.SpriteMaterial({
+    map: tex, color: v.color ?? '#d8fff4', transparent: true, opacity: 0,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const bubbles = [];
+  for (let i = 0; i < (v.bubbles ?? 10); i++) {
+    const s = new THREE.Sprite(bubbleMat);
+    res.group.add(s);
+    bubbles.push({ s, phase: Math.random(), dx: (Math.random() - 0.5) * 0.6, dz: (Math.random() - 0.5) * 0.6 });
+  }
+
+  const clouds = [];
+  for (let i = 0; i < (v.clouds ?? 3); i++) {
+    const m = new THREE.SpriteMaterial({
+      map: tex, color: v.gas ?? '#d9e8a0', transparent: true, opacity: 0, depthWrite: false,
+    });
+    const s = new THREE.Sprite(m);
+    res.group.add(s);
+    clouds.push({ s, m, phase: Math.random(), dx: (Math.random() - 0.5) * 0.8, dz: (Math.random() - 0.5) * 0.8 });
+  }
+
+  res.anim.push((tm, ramp) => {
+    bubbleMat.opacity = 0.9 * ramp;
+    for (const b of bubbles) {
+      const life = (tm * 0.9 + b.phase) % 1;
+      b.s.position.set(v.x + b.dx * life, 0.15 + life * 1.8, v.z + b.dz * life);
+      b.s.scale.setScalar(0.22 * Math.sin(Math.PI * life));
+    }
+    for (const c of clouds) {
+      const life = (tm * 0.05 + c.phase) % 1;
+      c.s.position.set(v.x + c.dx, 0.6 + life * 4.5, v.z + c.dz);
+      c.s.scale.setScalar(1.5 + life * 3.5);
+      c.m.opacity = 0.35 * Math.sin(Math.PI * life) * ramp;
+    }
   });
 }

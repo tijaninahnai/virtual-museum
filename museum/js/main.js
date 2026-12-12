@@ -160,7 +160,7 @@ function tick() {
 
     const free = !busy && !viewer.isOpen();
     player.setEnabled(free);
-    player.update(dt, { walkable: res.footprint.walkable, avatar: !!avatar.model });
+    player.update(dt, { walkable: res.footprint.walkable, avatar: !!avatar.model, groundY: res.groundY });
     if (free) carryOnConveyors(dt, res);
     avatar.follow(player.state);
     updateVideos(dt);

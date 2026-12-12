@@ -62,20 +62,6 @@
         {
           "side": "west",
           "from": -19,
-          "to": 5.5,
-          "panel": 3,
-          "post": 0
-        },
-        {
-          "side": "west",
-          "from": 7.5,
-          "to": 12.5,
-          "panel": 3,
-          "post": 0
-        },
-        {
-          "side": "west",
-          "from": 14.5,
           "to": 19,
           "panel": 3,
           "post": 0
@@ -161,21 +147,23 @@
         },
         {
           "text": "GATE 15",
-          "x": -5.675,
+          "x": -5.3,
           "y": 3,
           "z": 6.5,
           "ry": 1.5708,
           "w": 1.6,
-          "h": 0.5
+          "h": 0.5,
+          "hang": true
         },
         {
           "text": "GATE 20",
-          "x": -5.675,
+          "x": -5.3,
           "y": 3,
           "z": 13.5,
           "ry": 1.5708,
           "w": 1.6,
-          "h": 0.5
+          "h": 0.5,
+          "hang": true
         }
       ],
       "objects": [
@@ -328,8 +316,8 @@
           "label": "Kawah Ijen",
           "radius": 1,
           "spawn": {
-            "x": 0,
-            "z": 7,
+            "x": -8,
+            "z": 9,
             "yaw": 0
           }
         }
@@ -486,47 +474,47 @@
     {
       "id": "ijen",
       "name": "Kawah Ijen",
-      "height": 6,
+      "height": 6.5,
       "shape": [
         {
           "x": 0,
           "z": 0,
-          "w": 16,
-          "d": 20
+          "w": 20,
+          "d": 24
         }
       ],
       "theme": {
-        "wall": "#1c2a30",
-        "ceiling": "#0e1619",
-        "floor": "#2a2e30",
-        "light": "#7fd4ff",
-        "ambient": 0.35,
-        "roomLight": 20,
-        "spot": 35,
+        "wall": "#2a2420",
+        "ceiling": "#14110f",
+        "floor": "#2b2622",
+        "light": "#9fe6e0",
+        "ambient": 0.45,
+        "roomLight": 18,
+        "spot": 30,
         "objectSpot": 0,
         "dust": 40,
         "smoke": {
-          "count": 10,
+          "count": 6,
           "height": 4,
-          "size": 1.8,
-          "color": "#c9d6cf"
+          "size": 2.2,
+          "color": "#c8c4a8"
         },
-        "background": "#050c10",
+        "background": "#070c0d",
         "fog": {
-          "color": "#06141b",
-          "near": 6,
-          "far": 26
+          "color": "#0a1617",
+          "near": 8,
+          "far": 30
         }
       },
       "spawn": {
-        "x": 0,
-        "z": 7,
+        "x": -8,
+        "z": 9,
         "yaw": 0
       },
       "doors": [
         {
-          "x": 0,
-          "z": 10,
+          "x": -8,
+          "z": 12,
           "to": "bromo",
           "label": "Bromo",
           "spawn": {
@@ -536,64 +524,152 @@
           }
         }
       ],
-      "pools": [
+      "ramps": [
+        {
+          "x": -4,
+          "w": 3,
+          "z0": 0,
+          "z1": -4,
+          "from": 0,
+          "to": 3,
+          "color": "#2b2622"
+        }
+      ],
+      "platforms": [
         {
           "x": 0,
-          "z": -1,
-          "w": 8,
-          "d": 9,
-          "color": "#21c3b8"
+          "z": -8,
+          "w": 20,
+          "d": 8,
+          "y": 3,
+          "color": "#3a3430",
+          "columns": [
+            [
+              -8,
+              -6
+            ],
+            [
+              -2,
+              -6
+            ],
+            [
+              4,
+              -6
+            ],
+            [
+              8,
+              -6
+            ],
+            [
+              -8,
+              -10
+            ],
+            [
+              8,
+              -10
+            ]
+          ]
+        }
+      ],
+      "props": [
+        {
+          "model": "models/volcanic_wall.glb",
+          "x": -9.6,
+          "z": -7,
+          "ry": 1.5708,
+          "height": 5
+        },
+        {
+          "model": "models/volcanic_wall_1.glb",
+          "x": -9.6,
+          "z": 5,
+          "ry": 1.5708,
+          "height": 5
+        },
+        {
+          "model": "models/volcanic_wall_2.glb",
+          "x": 9.6,
+          "z": -6,
+          "ry": -1.5708,
+          "height": 5
+        },
+        {
+          "model": "models/volcanic_wall_3.glb",
+          "x": 9.6,
+          "z": 4,
+          "ry": -1.5708,
+          "height": 5
+        },
+        {
+          "model": "models/teal_skull_lake.glb",
+          "x": 1,
+          "z": 6.5,
+          "length": 12,
+          "ry": 0,
+          "block": {
+            "w": 12,
+            "d": 8
+          }
+        }
+      ],
+      "vents": [
+        {
+          "x": -3,
+          "z": 5,
+          "bubbles": 12,
+          "clouds": 3
+        },
+        {
+          "x": 2,
+          "z": 8,
+          "bubbles": 12,
+          "clouds": 3
+        },
+        {
+          "x": 4.5,
+          "z": 4.5,
+          "bubbles": 10,
+          "clouds": 2
+        },
+        {
+          "x": -1,
+          "z": 9.5,
+          "bubbles": 10,
+          "clouds": 2
         }
       ],
       "flames": [
         {
-          "x": -6,
-          "z": -5,
-          "s": 1.1
+          "x": -7,
+          "z": -1.5,
+          "s": 1.0
         },
         {
-          "x": 6,
-          "z": -5,
-          "s": 1.1
-        },
-        {
-          "x": -6,
-          "z": 2,
-          "s": 1.1
-        },
-        {
-          "x": 6,
-          "z": 2,
-          "s": 1.1
+          "x": 7,
+          "z": -1.5,
+          "s": 1.0
         }
       ],
       "plants": [
         {
           "type": "rock",
-          "x": -6.5,
-          "z": 6.5,
-          "s": 1.2,
-          "color": "#3b3430"
-        },
-        {
-          "type": "rock",
-          "x": 6.3,
-          "z": 6.5,
-          "s": 1.0,
-          "color": "#3b3430"
-        },
-        {
-          "type": "rock",
-          "x": -6.3,
-          "z": -8.2,
+          "x": 8.8,
+          "z": 3.5,
           "s": 1.1,
           "color": "#3b3430"
         },
         {
           "type": "rock",
-          "x": 6.4,
-          "z": -8.0,
-          "s": 1.3,
+          "x": 8.8,
+          "z": -3,
+          "s": 1.0,
+          "color": "#3b3430"
+        },
+        {
+          "type": "rock",
+          "x": -8.8,
+          "z": 3,
+          "s": 1.2,
           "color": "#3b3430"
         }
       ],
@@ -601,8 +677,8 @@
         {
           "text": "KAWAH IJEN",
           "x": 0,
-          "y": 3.2,
-          "z": -9.6,
+          "y": 4.0,
+          "z": -11.675,
           "ry": 0,
           "w": 4,
           "h": 1.0

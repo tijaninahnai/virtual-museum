@@ -49,7 +49,7 @@ export function createAvatar(scene, statusEl) {
   /* Follows the player's position and facing. The model faces +z by default, hence + PI. */
   function follow(state) {
     if (!model) return;
-    model.position.set(state.x, 0, state.z);
+    model.position.set(state.x, state.y ?? 0, state.z);
     model.rotation.y = state.yaw + Math.PI;
   }
 

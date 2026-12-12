@@ -11,7 +11,7 @@ const clamp = THREE.MathUtils.clamp;
 
 /* Owns the camera and walking: keyboard, on-screen pad, drag to look, tap detection, and head bob. */
 export function createPlayer({ canvas, camera, pick, onTap }) {
-  const state = { x: 0, z: 6, yaw: 0, pitch: 0, stride: 0, moving: 0, breath: 0 };
+  const state = { x: 0, z: 6, y: 0, yaw: 0, pitch: 0, stride: 0, moving: 0, breath: 0 };
   const input = { f: 0, b: 0, l: 0, r: 0 };
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0 };
   let enabled = true;
@@ -73,7 +73,7 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
 
   /* Moves against the room's floor shape, sliding along walls, then places the camera.
      avatar = true switches to third person, with the camera pulled in near walls. */
-  function update(dt, { walkable, avatar }) {
+  function update(dt, { walkable, avatar, groundY = () => 0 }) {
     if (!enabled) Object.keys(input).forEach((k) => (input[k] = 0));
 
     const forward = input.f - input.b;
@@ -90,6 +90,7 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
     if (walkable(nx, state.z)) state.x = nx;     // each axis is tried on its own, so you slide along walls
     if (walkable(state.x, nz)) state.z = nz;
 
+    state.y = groundY(state.x, state.z, state.y);
     state.breath += dt;
     state.stride += dt * 9;
     state.moving += ((len > 0 ? 1 : 0) - state.moving) * Math.min(1, dt * 8);
@@ -99,10 +100,10 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
     if (avatar) {
       let d = 3.5;
       while (d > 0.8 && !walkable(state.x + sin * d, state.z + cos * d, 0.3)) d -= 0.2;
-      camera.position.set(state.x + sin * d, 2.4 + bob, state.z + cos * d);
-      camera.lookAt(state.x, 1.4, state.z);
+      camera.position.set(state.x + sin * d, state.y + 2.4 + bob, state.z + cos * d);
+      camera.lookAt(state.x, state.y + 1.4, state.z);
     } else {
-      camera.position.set(state.x, 1.6 + bob, state.z);
+      camera.position.set(state.x, state.y + 1.6 + bob, state.z);
       camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
     }
   }
