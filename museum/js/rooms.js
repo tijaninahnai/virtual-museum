@@ -22,6 +22,7 @@ export async function buildRoom(data) {
 
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
+    ...(data.pools ?? []).map((p) => ({ x: p.x, z: p.z, w: p.w, d: p.d })),
     ...(data.plants ?? []).filter((p) => p.type !== 'grass').map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
     ...(data.objects ?? []).map((o) => ({ x: o.x, z: o.z, w: o.base?.w ?? 1.4, d: o.base?.d ?? 1.4 })),
     ...(data.conveyors ?? []).flatMap((c) => [
@@ -58,6 +59,8 @@ export async function buildRoom(data) {
   (data.art ?? []).forEach((item) => addArt(item, ctx));
   (data.objects ?? []).forEach((item) => addObject(item, ctx));
   (data.plants ?? []).forEach((p) => addPlant(p, ctx));
+  (data.pools ?? []).forEach((p) => addPool(p, ctx));
+  (data.flames ?? []).forEach((f) => addFlame(f, ctx));
 
   await Promise.all(ctx.pending);
   return res;
@@ -172,16 +175,15 @@ function addGlazing(gl, ctx) {
     }
 
     if (viewTex) {
-      const ext = data.windowView.margin ?? 14;    // picture runs past the glass, so no black edges show
-      const bw = (b - a) + 2 * ext;
-      const bh = h + 2 * ext;
+      const bw = b - a;
       const mid = (a + b) / 2;
+      const offset = data.windowView.offset ?? 0.05;                  // flush just behind the outer beam face
       const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // unlit, so the view keeps its colour
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw + 0.6, h + 0.6), mat);
       back.position.set(
-        r.horizontal ? mid : r.line + r.nx * 8,
+        r.horizontal ? mid : r.line + r.nx * offset,
         h / 2,
-        r.horizontal ? r.line + r.nz * 8 : mid
+        r.horizontal ? r.line + r.nz * offset : mid
       );
       back.rotation.y = rot;
       res.group.add(back);
@@ -190,7 +192,7 @@ function addGlazing(gl, ctx) {
       pending.push(viewTex.then((tex) => {
         if (!tex) return;
         const map = tex.clone();
-        map.repeat.set(bw / every, 1);     // repeats sideways only, so the sky is never mirrored
+        map.repeat.set((bw + 0.6) / every, 1);     // the picture repeats every `repeatEvery` metres
         map.needsUpdate = true;
         mat.map = map;
         mat.needsUpdate = true;
@@ -787,10 +789,10 @@ function addSmoke(count, ctx, opts = {}) {
 /* A wooden frame that follows the curved mural: a bar along the top and bottom, and one at each end. */
 function addCurvedFrame(m, q, ctx) {
   const { res, data } = ctx;
-  const bw = 0.14;                       // frame width
-  const dep = 0.06;                      // frame depth
-  const pull = 0.05;                     // sits just in front of the picture
-  const mat = new THREE.MeshStandardMaterial({ color: 0x3a2c20, roughness: 0.5 });
+  const bw = 0.2;                       // frame width
+  const dep = 0.1;                      // frame depth
+  const pull = 0.08;                     // sits just in front of the picture
+  const mat = new THREE.MeshStandardMaterial({ color: 0xb38b3e, roughness: 0.35, metalness: 0.4 });
   const c = m.center ?? centroid(data.outline);
   const top = m.y + m.h / 2 + bw / 2;
   const bottom = m.y - m.h / 2 - bw / 2;
@@ -878,4 +880,54 @@ function addPlant(p, { res }) {
   g.position.set(p.x, 0, p.z);
   g.rotation.y = p.ry ?? Math.random() * Math.PI * 2;
   res.group.add(g);
+}
+
+/* Still turquoise water. It blocks walking and glows gently. */
+function addPool(p, { res }) {
+  const colour = p.color ?? '#21c3b8';
+  const mat = new THREE.MeshStandardMaterial({
+    color: colour, roughness: 0.08, metalness: 0.1,
+    emissive: new THREE.Color(colour), emissiveIntensity: 0.1,
+  });
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(p.w, p.d), mat);
+  water.rotation.x = -Math.PI / 2;
+  water.position.set(p.x, 0.02, p.z);
+  res.group.add(water);
+  res.anim.push((tm) => { mat.emissiveIntensity = 0.08 + 0.06 * Math.sin(tm * 0.8); });
+}
+
+/* Blue sulphur flame: flickering sprites with a blue light on the rock. */
+function addFlame(f, { res }) {
+  const colour = f.color ?? '#3fa9ff';
+  const mat = new THREE.SpriteMaterial({
+    map: makeGlowTexture(), color: colour, transparent: true, opacity: 0.8,
+    depthWrite: false, blending: THREE.AdditiveBlending,
+  });
+  const group = new THREE.Group();
+  group.position.set(f.x, 0, f.z);
+
+  const sprites = [];
+  for (let i = 0; i < 4; i++) {
+    const s = new THREE.Sprite(mat);
+    s.position.set((Math.random() - 0.5) * 0.4, 0.5 + i * 0.3, (Math.random() - 0.5) * 0.4);
+    group.add(s);
+    sprites.push({ s, k: 0.5 + Math.random(), phase: Math.random() * Math.PI * 2 });
+  }
+
+  const light = new THREE.PointLight(colour, 0, 7, 2);
+  light.position.set(0, 1.2, 0);
+  group.add(light);
+  res.group.add(group);
+
+  const base = f.s ?? 1;
+  res.anim.push((tm, ramp) => {
+    let flick = 0.5;
+    for (const sp of sprites) {
+      const v = 0.5 + 0.5 * Math.sin(tm * (4 + 3 * sp.k) + sp.phase);
+      sp.s.scale.setScalar(base * (0.6 + 0.8 * v) * (1 - sp.k * 0.25));
+      flick += v * 0.1;
+    }
+    mat.opacity = 0.8 * ramp;
+    light.intensity = 3 * ramp * flick;
+  });
 }
