@@ -239,3 +239,24 @@ figcaption {
 @media (prefers-reduced-motion: reduce) {
   * { transition: none !important; }
 }
+
+.inventory {
+  position: fixed;
+  top: max(16px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  z-index: 6;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px;
+  max-width: 55vw;
+  pointer-events: none;
+}
+.inventory span {
+  padding: .4em .9em;
+  border: 1px solid rgba(201, 168, 106, .6);
+  border-radius: 999px;
+  background: rgba(12, 14, 13, .7);
+  color: var(--paper);
+  font-size: clamp(12px, 2.4vw, 14px);
+}

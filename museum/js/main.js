@@ -41,6 +41,13 @@ let armed = false;       // doors fire only after stepping out of a doorway
 let nameTimer = 0;
 let videoClock = 0;
 const tmp = new THREE.Vector3();
+const inventoryEl = document.getElementById('inventory');
+let inventory = [];                       // ids of the things the visitor is carrying
+const headlamp = new THREE.SpotLight(0xfff4e0, 0, 30, Math.PI / 6, 0.4, 1.5);
+const headlampTarget = new THREE.Object3D();
+headlamp.target = headlampTarget;
+scene.add(headlamp, headlampTarget);
+const lookDir = new THREE.Vector3();
 
 /* Picking: which artwork is under a screen point */
 const raycaster = new THREE.Raycaster();
@@ -97,6 +104,7 @@ async function enterRoom(id, spawn) {
     player.place(spawn.x, spawn.z, spawn.yaw ?? 0);
     armed = false;
     res.bornAt = clock.elapsedTime;
+    setInventory(data.pickups ?? []);
     await fadeIn();
     flashRoomName(data.name);
   } catch (err) {
@@ -164,6 +172,11 @@ function tick() {
     if (free) carryOnConveyors(dt, res);
     avatar.follow(player.state);
     updateVideos(dt);
+    const lit = inventory.includes('light');
+    headlamp.intensity += ((lit ? 45 : 0) - headlamp.intensity) * Math.min(1, dt * 6);
+    headlamp.position.copy(camera.position);
+    camera.getWorldDirection(lookDir);
+    headlampTarget.position.copy(camera.position).addScaledVector(lookDir, 5);
     res.anim.forEach((fn) => fn(t, ramp));
     if (!busy) checkDoors();
   }
@@ -191,3 +204,14 @@ boot().catch((err) => {
   fadeIn();
   flashRoomName('Could not load rooms. Serve this folder with a local server.', 6000);
 });
+
+/* Shows what the visitor is carrying in the top-right corner. */
+function setInventory(items) {
+  inventory = items.map((i) => i.id);
+  inventoryEl.replaceChildren(...items.map((i) => {
+    const chip = document.createElement('span');
+    chip.textContent = i.label;
+    return chip;
+  }));
+  inventoryEl.hidden = items.length === 0;
+}

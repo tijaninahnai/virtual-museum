@@ -38,7 +38,6 @@ export async function buildRoom(data) {
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
     ...(data.props ?? []).filter((p) => p.block).map((p) => ({ x: p.x, z: p.z, w: p.block.w, d: p.block.d })),
-    ...(data.platforms ?? []).flatMap((p) => (p.columns ?? []).map(([x, z]) => ({ x, z, w: 0.6, d: 0.6 }))),
     ...(data.pools ?? []).map((p) => ({ x: p.x, z: p.z, w: p.w, d: p.d })),
     ...(data.plants ?? []).filter((p) => p.block ?? (p.type === 'cactus' || p.type === 'rock')).map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
     ...(data.objects ?? []).map((o) => ({ x: o.x, z: o.z, w: o.base?.w ?? 1.4, d: o.base?.d ?? 1.4 })),
@@ -214,7 +213,8 @@ function addGlazing(gl, ctx) {
       pending.push(viewTex.then((tex) => {
         if (!tex) return;
         const map = tex.clone();
-        map.repeat.set(bw / every, 1);
+        const aspect = tex.image.width / tex.image.height;
+        map.repeat.set(bw / (bh * aspect), 1);   // keeps the picture's proportions, so it is not stretched
         map.needsUpdate = true;
         mat.map = map;
         mat.needsUpdate = true;
