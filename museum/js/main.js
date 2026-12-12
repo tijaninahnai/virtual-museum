@@ -101,7 +101,8 @@ async function enterRoom(id, spawn) {
     const look = data.theme ?? {};
     scene.background = new THREE.Color(look.background ?? '#101312');
     scene.fog = look.fog ? new THREE.Fog(look.fog.color, look.fog.near ?? 8, look.fog.far ?? 30) : null;
-    player.place(spawn.x, spawn.z, spawn.yaw ?? 0);
+    const [sx, sz] = freeSpawn(res, spawn.x, spawn.z);
+    player.place(sx, sz, spawn.yaw ?? 0);
     armed = false;
     res.bornAt = clock.elapsedTime;
     setInventory(data.pickups ?? []);
@@ -214,4 +215,17 @@ function setInventory(items) {
     return chip;
   }));
   inventoryEl.hidden = items.length === 0;
+}
+
+/* The nearest floor point to a spawn, so an arrival can never leave the visitor inside something solid. */
+function freeSpawn(res, x, z) {
+  if (res.footprint.walkable(x, z)) return [x, z];
+  for (let r = 0.5; r <= 6; r += 0.5) {
+    for (let a = 0; a < 16; a++) {
+      const px = x + Math.cos((a * Math.PI) / 8) * r;
+      const pz = z + Math.sin((a * Math.PI) / 8) * r;
+      if (res.footprint.walkable(px, pz)) return [px, pz];
+    }
+  }
+  return [x, z];
 }
