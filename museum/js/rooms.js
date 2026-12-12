@@ -23,7 +23,7 @@ export async function buildRoom(data) {
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
     ...(data.pools ?? []).map((p) => ({ x: p.x, z: p.z, w: p.w, d: p.d })),
-    ...(data.plants ?? []).filter((p) => p.type !== 'grass').map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
+    ...(data.plants ?? []).filter((p) => p.block ?? (p.type === 'cactus' || p.type === 'rock')).map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
     ...(data.objects ?? []).map((o) => ({ x: o.x, z: o.z, w: o.base?.w ?? 1.4, d: o.base?.d ?? 1.4 })),
     ...(data.conveyors ?? []).flatMap((c) => [
       { x: c.x - (c.w / 2 + 0.06), z: c.z, w: 0.12, d: c.d },
@@ -175,11 +175,13 @@ function addGlazing(gl, ctx) {
     }
 
     if (viewTex) {
-      const bw = b - a;
+      const ext = data.windowView.margin ?? 2;        // picture runs 2 m past the glass, so it still fills the view close up
+      const bw = (b - a) + 2 * ext;
+      const bh = h + 2 * ext;
       const mid = (a + b) / 2;
-      const offset = data.windowView.offset ?? 0.05;                  // flush just behind the outer beam face
+      const offset = data.windowView.offset ?? 0.05;  // flush just behind the glass
       const mat = new THREE.MeshBasicMaterial({ color: 0xffffff });   // unlit, so the view keeps its colour
-      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw + 0.6, h + 0.6), mat);
+      const back = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), mat);
       back.position.set(
         r.horizontal ? mid : r.line + r.nx * offset,
         h / 2,
@@ -192,7 +194,7 @@ function addGlazing(gl, ctx) {
       pending.push(viewTex.then((tex) => {
         if (!tex) return;
         const map = tex.clone();
-        map.repeat.set((bw + 0.6) / every, 1);     // the picture repeats every `repeatEvery` metres
+        map.repeat.set(bw / every, 1);
         map.needsUpdate = true;
         mat.map = map;
         mat.needsUpdate = true;
@@ -789,10 +791,10 @@ function addSmoke(count, ctx, opts = {}) {
 /* A wooden frame that follows the curved mural: a bar along the top and bottom, and one at each end. */
 function addCurvedFrame(m, q, ctx) {
   const { res, data } = ctx;
-  const bw = 0.2;                       // frame width
-  const dep = 0.1;                      // frame depth
-  const pull = 0.08;                     // sits just in front of the picture
-  const mat = new THREE.MeshStandardMaterial({ color: 0xb38b3e, roughness: 0.35, metalness: 0.4 });
+  const bw = 0.28;                       // frame width
+  const dep = 0.12;                      // frame depth
+  const pull = 0.12;                     // sits just in front of the picture
+  const mat = new THREE.MeshStandardMaterial({ color: 0xc9a24a, roughness: 0.5, metalness: 0 });
   const c = m.center ?? centroid(data.outline);
   const top = m.y + m.h / 2 + bw / 2;
   const bottom = m.y - m.h / 2 - bw / 2;
