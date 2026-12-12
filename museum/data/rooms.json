@@ -48,23 +48,23 @@
         },
         {
           "x": 6,
+          "z": -12,
+          "to": "ijen",
+          "label": "Kawah Ijen",
+          "spawn": {
+            "x": 5,
+            "z": 3.5,
+            "yaw": 0
+          }
+        },
+        {
+          "x": 6,
           "z": -8,
           "to": "bromo",
           "label": "Bromo",
           "spawn": {
             "x": 0,
             "z": 1.0,
-            "yaw": 0
-          }
-        },
-        {
-          "x": 6,
-          "z": -3,
-          "to": "ijen",
-          "label": "Kawah Ijen",
-          "spawn": {
-            "x": 5,
-            "z": 3.5,
             "yaw": 0
           }
         }
