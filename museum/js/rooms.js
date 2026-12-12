@@ -1002,7 +1002,13 @@ function addPlatforms({ res, data }) {
 /* A 3D model used as scenery: no plinth, no spotlight. Optional `block` makes it solid. */
 function addProp(p, { res, pending, blockers }) {
   pending.push(gltfLoader.loadAsync(p.model).then((gltf) => {
-    const model = gltf.scene;
+    // A named piece from a pack (p.node), or the whole model. The piece is copied and reset to the origin.
+    const found = p.node ? gltf.scene.getObjectByName(p.node) : gltf.scene;
+    if (!found) console.warn('No piece named', p.node, 'in', p.model);
+    const model = (found ?? gltf.scene).clone();
+    model.position.set(0, 0, 0);
+    model.rotation.set(0, 0, 0);
+    model.scale.set(1, 1, 1);
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
@@ -1010,7 +1016,7 @@ function addProp(p, { res, pending, blockers }) {
     model.scale.setScalar(k);
     model.position.set(-center.x * k, -box.min.y * k, -center.z * k);
     const pivot = new THREE.Group();
-    pivot.position.set(p.x, 0, p.z);
+    pivot.position.set(p.x, p.y ?? 0, p.z);
     pivot.rotation.y = p.ry ?? 0;
     pivot.add(model);
     res.group.add(pivot);
