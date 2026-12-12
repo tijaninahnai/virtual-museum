@@ -37,7 +37,7 @@ export async function buildRoom(data) {
 
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
-    ...(data.props ?? []).filter((p) => p.block).map((p) => ({ x: p.x, z: p.z, w: p.block.w, d: p.block.d })),
+    ...(data.props ?? []).filter((p) => p.block && typeof p.block === 'object').map((p) => ({ x: p.x, z: p.z, w: p.block.w, d: p.block.d })),
     ...(data.pools ?? []).map((p) => ({ x: p.x, z: p.z, w: p.w, d: p.d })),
     ...(data.plants ?? []).filter((p) => p.block ?? (p.type === 'cactus' || p.type === 'rock')).map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
     ...(data.objects ?? []).map((o) => ({ x: o.x, z: o.z, w: o.base?.w ?? 1.4, d: o.base?.d ?? 1.4 })),
@@ -52,7 +52,7 @@ export async function buildRoom(data) {
     !blockers.some((b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r);
 
   const ctx = {
-    res, data, t, h, rects,
+    res, data, t, h, rects, blockers,
     light: new THREE.Color(t.light ?? '#ffffff'),
     wallMat: new THREE.MeshStandardMaterial({ color: t.wall ?? '#f1ece2', roughness: 0.95 }),
     glassMat: new THREE.MeshStandardMaterial({
@@ -1000,7 +1000,7 @@ function addPlatforms({ res, data }) {
 }
 
 /* A 3D model used as scenery: no plinth, no spotlight. Optional `block` makes it solid. */
-function addProp(p, { res, pending }) {
+function addProp(p, { res, pending, blockers }) {
   pending.push(gltfLoader.loadAsync(p.model).then((gltf) => {
     const model = gltf.scene;
     const box = new THREE.Box3().setFromObject(model);
@@ -1014,6 +1014,7 @@ function addProp(p, { res, pending }) {
     pivot.rotation.y = p.ry ?? 0;
     pivot.add(model);
     res.group.add(pivot);
+    if (p.block === 'mesh') blockers.push(...meshCells(pivot));   // solid where the model really is
   }).catch(() => console.warn('Missing prop:', p.model)));
 }
 
@@ -1055,4 +1056,53 @@ function addVent(v, { res }) {
       c.m.opacity = 0.35 * Math.sin(Math.PI * life) * ramp;
     }
   });
+}
+
+/* The 1 m squares a model really covers, worked out from its triangles. Used for solid props. */
+function meshCells(root, cell = 1) {
+  root.updateMatrixWorld(true);
+  const cells = new Set();
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  root.traverse((o) => {
+    if (!o.isMesh) return;
+    const pos = o.geometry.attributes.position;
+    const index = o.geometry.index;
+    for (let k = 0; k < pos.count; k++) {
+      a.fromBufferAttribute(pos, k).applyMatrix4(o.matrixWorld);
+      cells.add(`${Math.floor(a.x / cell)},${Math.floor(a.z / cell)}`);
+    }
+    const n = index ? index.count : pos.count;
+    for (let k = 0; k + 2 < n; k += 3) {
+      const i0 = index ? index.getX(k) : k;
+      const i1 = index ? index.getX(k + 1) : k + 1;
+      const i2 = index ? index.getX(k + 2) : k + 2;
+      a.fromBufferAttribute(pos, i0).applyMatrix4(o.matrixWorld);
+      b.fromBufferAttribute(pos, i1).applyMatrix4(o.matrixWorld);
+      c.fromBufferAttribute(pos, i2).applyMatrix4(o.matrixWorld);
+      const x0 = Math.floor(Math.min(a.x, b.x, c.x) / cell);
+      const x1 = Math.floor(Math.max(a.x, b.x, c.x) / cell);
+      const z0 = Math.floor(Math.min(a.z, b.z, c.z) / cell);
+      const z1 = Math.floor(Math.max(a.z, b.z, c.z) / cell);
+      for (let i = x0; i <= x1; i++) {
+        for (let j = z0; j <= z1; j++) {
+          if (insideTriangle((i + 0.5) * cell, (j + 0.5) * cell, a, b, c)) cells.add(`${i},${j}`);
+        }
+      }
+    }
+  });
+  return [...cells].map((key) => {
+    const [i, j] = key.split(',').map(Number);
+    return { x: (i + 0.5) * cell, z: (j + 0.5) * cell, w: cell, d: cell };
+  });
+}
+
+/* Is (px, pz) inside the triangle a-b-c, looking down the y axis? */
+function insideTriangle(px, pz, a, b, c) {
+  const d = (b.z - c.z) * (a.x - c.x) + (c.x - b.x) * (a.z - c.z);
+  if (Math.abs(d) < 1e-9) return false;
+  const l1 = ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / d;
+  const l2 = ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / d;
+  return l1 >= 0 && l2 >= 0 && 1 - l1 - l2 >= 0;
 }
