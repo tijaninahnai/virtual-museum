@@ -124,7 +124,7 @@
           "title": "Frame",
           "x": 5.6,
           "y": 1.8,
-          "z": 1,
+          "z": 9,
           "ry": -1.5708,
           "w": 3
         },
@@ -573,6 +573,17 @@
             "z": 3.5,
             "yaw": 1.5708
           }
+        },
+        {
+          "x": -10,
+          "z": -10,
+          "to": "tumpak",
+          "label": "Tumpak Sewu",
+          "spawn": {
+            "x": -7.5,
+            "z": 0,
+            "yaw": -1.5708
+          }
         }
       ],
       "ramps": [
@@ -827,6 +838,66 @@
           }
         }
       ]
+    },
+    {
+      "id": "tumpak",
+      "name": "Tumpak Sewu",
+      "height": 12,
+      "shape": [
+        {
+          "x": 0,
+          "z": 0,
+          "w": 20,
+          "d": 20
+        }
+      ],
+      "theme": {
+        "wall": "#3f5a4a",
+        "ceiling": "#c9d8dc",
+        "floor": "#2f4a3a",
+        "light": "#dff3ff",
+        "ambient": 1.0,
+        "roomLight": 30,
+        "spot": 30,
+        "objectSpot": 0,
+        "dust": 30,
+        "smoke": {
+          "count": 12,
+          "height": 3,
+          "size": 2.5,
+          "color": "#e9f4ff"
+        },
+        "background": "#8fb6c4",
+        "fog": {
+          "color": "#a9cbd6",
+          "near": 14,
+          "far": 40
+        }
+      },
+      "environment": {
+        "model": "models/high_waterfall.glb",
+        "fit": "cover"
+      },
+      "spawn": {
+        "x": -7.5,
+        "z": 0,
+        "yaw": -1.5708
+      },
+      "doors": [
+        {
+          "x": -10,
+          "z": 0,
+          "to": "ijen",
+          "label": "Kawah Ijen",
+          "spawn": {
+            "x": -7.5,
+            "z": -10,
+            "yaw": -1.5708
+          }
+        }
+      ],
+      "art": [],
+      "objects": []
     }
   ]
 }

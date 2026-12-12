@@ -65,6 +65,7 @@ export async function buildRoom(data) {
 
   addShell(ctx);
   addPlatforms(ctx);
+  if (data.environment) addEnvironment(data.environment, ctx);
   (data.glazing ?? []).forEach((gl) => addGlazing(gl, ctx));
   addRoomLights(ctx);
   addDust(ctx);
@@ -1111,4 +1112,25 @@ function insideTriangle(px, pz, a, b, c) {
   const l1 = ((b.z - c.z) * (px - c.x) + (c.x - b.x) * (pz - c.z)) / d;
   const l2 = ((c.z - a.z) * (px - c.x) + (a.x - c.x) * (pz - c.z)) / d;
   return l1 >= 0 && l2 >= 0 && 1 - l1 - l2 >= 0;
+}
+
+/* A whole model used as the room's surroundings. fit "cover" (default) scales it so it fills the room
+   in every direction; fit "contain" scales it so the whole model fits inside the room. */
+function addEnvironment(env, ctx) {
+  const { res, h, rects, pending } = ctx;
+  const r = rects[0];
+  pending.push(gltfLoader.loadAsync(env.model).then((gltf) => {
+    const model = gltf.scene;
+    const box = new THREE.Box3().setFromObject(model);
+    const size = box.getSize(new THREE.Vector3());
+    const center = box.getCenter(new THREE.Vector3());
+    const ratios = [r.w / (size.x || 1), h / (size.y || 1), r.d / (size.z || 1)];
+    const k = env.fit === 'contain' ? Math.min(...ratios) : Math.max(...ratios);
+    model.scale.setScalar(k);
+    model.position.set(-center.x * k, -center.y * k, -center.z * k);
+    const pivot = new THREE.Group();
+    pivot.position.set(r.x, h / 2, r.z);
+    pivot.add(model);
+    res.group.add(pivot);
+  }).catch(() => console.warn('Missing environment:', env.model)));
 }
