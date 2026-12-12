@@ -25,7 +25,11 @@ export async function buildRoom(data) {
   // and only come down by walking off its edge or back down the ramp.
   res.groundY = (x, z, y) => {
     for (const r of ramps) {
-      if (Math.abs(x - r.x) <= r.w / 2 && z <= Math.max(r.z0, r.z1) && z >= Math.min(r.z0, r.z1)) {
+      if (r.axis === 'x') {
+        if (Math.abs(z - r.z) <= r.w / 2 && x >= Math.min(r.x0, r.x1) && x <= Math.max(r.x0, r.x1)) {
+          return r.from + ((r.to - r.from) * (x - r.x0)) / (r.x1 - r.x0);
+        }
+      } else if (Math.abs(x - r.x) <= r.w / 2 && z <= Math.max(r.z0, r.z1) && z >= Math.min(r.z0, r.z1)) {
         return r.from + ((r.to - r.from) * (z - r.z0)) / (r.z1 - r.z0);
       }
     }
@@ -37,6 +41,7 @@ export async function buildRoom(data) {
 
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
+    ...(data.rocks ?? []).map((r) => ({ x: r.x, z: r.z, w: r.w, d: r.d, top: r.top })),
     ...(data.props ?? []).filter((p) => p.block && typeof p.block === 'object').map((p) => ({ x: p.x, z: p.z, w: p.block.w, d: p.block.d })),
     ...(data.pools ?? []).map((p) => ({ x: p.x, z: p.z, w: p.w, d: p.d })),
     ...(data.plants ?? []).filter((p) => p.block ?? (p.type === 'cactus' || p.type === 'rock')).map((p) => ({ x: p.x, z: p.z, w: 0.9, d: 0.9 })),
@@ -47,9 +52,10 @@ export async function buildRoom(data) {
     ]),
   ];
   const floorOnly = footprint.walkable;
-  footprint.walkable = (x, z, r = 0.5) =>
+  footprint.walkable = (x, z, r = 0.5, y = 0) =>
     floorOnly(x, z, r) &&
-    !blockers.some((b) => Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r);
+    !blockers.some((b) => (b.top === undefined || y < b.top - 0.5) &&
+      Math.abs(x - b.x) < b.w / 2 + r && Math.abs(z - b.z) < b.d / 2 + r);
 
   const ctx = {
     res, data, t, h, rects, blockers,
@@ -988,6 +994,7 @@ function addPlatforms({ res, data }) {
   }
 
   for (const r of data.ramps ?? []) {
+    if (r.axis === 'x') { addXRamp(r, res); continue; }
     const dy = r.to - r.from;
     const dz = r.z1 - r.z0;
     const ramp = new THREE.Mesh(
@@ -1121,6 +1128,12 @@ function addEnvironment(env, ctx) {
   const r = rects[0];
   pending.push(gltfLoader.loadAsync(env.model).then((gltf) => {
     const model = gltf.scene;
+    model.traverse((o) => {
+      if (!o.isMesh) return;
+      repairPositions(o.geometry);
+      const mats = Array.isArray(o.material) ? o.material : [o.material];
+      mats.forEach((m) => { m.side = THREE.DoubleSide; m.needsUpdate = true; });
+    });
     const box = new THREE.Box3().setFromObject(model);
     const size = box.getSize(new THREE.Vector3());
     const center = box.getCenter(new THREE.Vector3());
@@ -1133,4 +1146,46 @@ function addEnvironment(env, ctx) {
     pivot.add(model);
     res.group.add(pivot);
   }).catch(() => console.warn('Missing environment:', env.model)));
+}
+
+/* Fills vertices that the file stores as NaN, from their neighbours, so no triangle vanishes. */
+function repairPositions(geometry) {
+  const pos = geometry.attributes.position;
+  const good = (i) => Number.isFinite(pos.getX(i)) && Number.isFinite(pos.getY(i)) && Number.isFinite(pos.getZ(i));
+  let allGood = true;
+  for (let i = 0; i < pos.count; i++) if (!good(i)) { allGood = false; break; }
+  if (allGood) return;
+  const index = geometry.index;
+  const n = index ? index.count : pos.count;
+  for (let pass = 0; pass < 3; pass++) {
+    for (let k = 0; k + 2 < n; k += 3) {
+      const v = [index ? index.getX(k) : k, index ? index.getX(k + 1) : k + 1, index ? index.getX(k + 2) : k + 2];
+      for (const i of v) {
+        if (good(i)) continue;
+        let sx = 0, sy = 0, sz = 0, c = 0;
+        for (const j of v) if (j !== i && good(j)) { sx += pos.getX(j); sy += pos.getY(j); sz += pos.getZ(j); c++; }
+        if (c) pos.setXYZ(i, sx / c, sy / c, sz / c);
+      }
+    }
+  }
+  let mx = 0, my = 0, mz = 0, c = 0;
+  for (let i = 0; i < pos.count; i++) if (good(i)) { mx += pos.getX(i); my += pos.getY(i); mz += pos.getZ(i); c++; }
+  for (let i = 0; i < pos.count; i++) if (!good(i)) pos.setXYZ(i, c ? mx / c : 0, c ? my / c : 0, c ? mz / c : 0);
+  pos.needsUpdate = true;
+  geometry.boundingBox = null;
+  geometry.boundingSphere = null;
+}
+
+/* A ramp climbing along x (from x0 at ground to x1 at the top). */
+function addXRamp(r, res) {
+  const dx = r.x1 - r.x0;
+  const dy = r.to - r.from;
+  const len = Math.hypot(dx, dy);
+  const ramp = new THREE.Mesh(
+    new THREE.BoxGeometry(len, 0.2, r.w),
+    new THREE.MeshStandardMaterial({ color: r.color ?? '#2b2622', roughness: 0.95 })
+  );
+  ramp.rotation.z = Math.atan2(dy, dx);
+  ramp.position.set((r.x0 + r.x1) / 2, (r.from + r.to) / 2, r.z);
+  res.group.add(ramp);
 }

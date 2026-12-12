@@ -87,8 +87,8 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
 
     const nx = state.x + mx * step;
     const nz = state.z + mz * step;
-    if (walkable(nx, state.z)) state.x = nx;     // each axis is tried on its own, so you slide along walls
-    if (walkable(state.x, nz)) state.z = nz;
+    if (walkable(nx, state.z, 0.5, state.y)) state.x = nx;     // each axis is tried on its own, so you slide along walls
+    if (walkable(state.x, nz, 0.5, state.y)) state.z = nz;
 
     state.y = groundY(state.x, state.z, state.y);
     state.breath += dt;
@@ -99,7 +99,7 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
 
     if (avatar) {
       let d = 3.5;
-      while (d > 0.8 && !walkable(state.x + sin * d, state.z + cos * d, 0.3)) d -= 0.2;
+      while (d > 0.8 && !walkable(state.x + sin * d, state.z + cos * d, 0.3, state.y)) d -= 0.2;
       camera.position.set(state.x + sin * d, state.y + 2.4 + bob, state.z + cos * d);
       camera.lookAt(state.x, state.y + 1.4, state.z);
     } else {

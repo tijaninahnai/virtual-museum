@@ -139,7 +139,7 @@ function carryOnConveyors(dt, res) {
   for (const c of res.conveyors) {
     if (Math.abs(s.x - c.x) < c.w / 2 && Math.abs(s.z - c.z) < c.d / 2) {
       const nz = s.z + c.speed * dt;
-      if (res.footprint.walkable(s.x, nz)) s.z = nz;
+      if (res.footprint.walkable(s.x, nz, 0.5, s.y)) s.z = nz;
     }
   }
 }
