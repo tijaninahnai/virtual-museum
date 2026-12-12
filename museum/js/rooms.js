@@ -4,6 +4,9 @@ import { buildFootprint, outlineFootprint, boundsRect, centroid, sideOf, subtrac
 
 const textureLoader = new THREE.TextureLoader();
 const gltfLoader = new GLTFLoader();
+
+/* Things the visitor has picked up, kept while the page is open. */
+export const grabbed = new Set();
 const isVideo = (src) => /\.(mp4|webm)$/i.test(src);
 
 /* Builds one room from its rooms.json entry. Resolves once images and models have loaded.
@@ -41,6 +44,7 @@ export async function buildRoom(data) {
 
   // Things visitors can't walk through: objects, plinths and conveyor rails.
   const blockers = [
+    ...(data.props ?? []).filter((p) => p.stand).map((p) => ({ x: p.x, z: p.z, w: p.stand.w, d: p.stand.d })),
     ...(data.rocks ?? []).map((r) => ({ x: r.x, z: r.z, w: r.w, d: r.d, top: r.top })),
     ...(data.props ?? []).filter((p) => p.block && typeof p.block === 'object').map((p) => ({ x: p.x, z: p.z, w: p.block.w, d: p.block.d })),
     ...(data.pools ?? []).map((p) => ({ x: p.x, z: p.z, w: p.w, d: p.d })),
@@ -564,8 +568,11 @@ function addArt(item, ctx) {
 
 /* A 3D model on a plinth or base, lit from above. `length` fits its largest side (use it for vehicles), `height` fits its height. */
 function addObject(item, ctx) {
-  const { res, t, h, light, pending } = ctx;
-  const topY = item.base ? item.base.h : 1;
+  const { res, t, h, light, pending, blockers } = ctx;
+  if (item.pickup && grabbed.has(item.pickup.id)) return;   // already taken by the visitor
+  const floorY = item.y ?? 0;
+  const topY = floorY + (item.base ? item.base.h : item.noPlinth ? 0 : 1);
+  const baseY = topY + (item.hover ?? 0);
 
   if (item.base) {
     const b = item.base;
@@ -573,9 +580,9 @@ function addObject(item, ctx) {
       new THREE.BoxGeometry(b.w, b.h, b.d),
       new THREE.MeshStandardMaterial({ color: b.color ?? '#2a2d30', roughness: 0.5 })
     );
-    block.position.set(item.x, b.h / 2, item.z);
+    block.position.set(item.x, floorY + b.h / 2, item.z);
     res.group.add(block);
-  } else {
+  } else if (!item.noPlinth) {
     const plinth = new THREE.Mesh(
       new THREE.CylinderGeometry(0.6, 0.7, 1, 48),
       new THREE.MeshStandardMaterial({ color: 0xf2f2f2, roughness: 0.3 })
@@ -584,9 +591,22 @@ function addObject(item, ctx) {
     res.group.add(plinth);
   }
 
+  if (item.legs) {   // four slim legs; the space between them stays open
+    const legMat = new THREE.MeshStandardMaterial({ color: 0x3a3430, roughness: 0.6 });
+    const spread = item.legs.spread ?? 0.9;
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      const x = item.x + dx * spread;
+      const z = item.z + dz * spread;
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, baseY - floorY, 10), legMat);
+      leg.position.set(x, (floorY + baseY) / 2, z);
+      res.group.add(leg);
+      blockers.push({ x, z, w: 0.3, d: 0.3 });
+    }
+  }
+
   const spot = new THREE.SpotLight(light, 0, 10, Math.PI / 9, 0.6, 1.5);
   spot.position.set(item.x, h - 0.6, item.z);
-  spot.target.position.set(item.x, topY + (item.hover ?? 0) + 0.8, item.z);
+  spot.target.position.set(item.x, baseY + 0.5, item.z);
   const base = t.objectSpot ?? 60;
   res.anim.push((_, ramp) => { spot.intensity = base * ramp; });
   res.group.add(spot, spot.target);
@@ -602,21 +622,20 @@ function addObject(item, ctx) {
         : (item.height ?? 1.2) / size.y;
 
       model.scale.setScalar(k);
-      model.position.set(-center.x * k, -box.min.y * k, -center.z * k);   // centred on the pivot, standing on it
+      model.position.set(-center.x * k, -box.min.y * k, -center.z * k);
 
       const pivot = new THREE.Group();
-      const baseY = topY + (item.hover ?? 0);
       pivot.position.set(item.x, baseY, item.z);
       pivot.rotation.y = item.ry ?? 0;
+      pivot.add(model);
+      pivot.userData.art = item;
+      res.group.add(pivot);
+      res.pickables.push(pivot);
       res.anim.push((tm) => {
         pivot.position.y = baseY + Math.sin(tm * (item.bobSpeed ?? 1)) * (item.bob ?? 0);
         pivot.rotation.y = (item.ry ?? 0) + tm * (item.spin ?? 0);
         pivot.rotation.z = Math.sin(tm * (item.bobSpeed ?? 1) * 0.5) * (item.sway ?? 0);
       });
-      pivot.add(model);
-      pivot.userData.art = item;
-      res.group.add(pivot);
-      res.pickables.push(pivot);
     }).catch(() => console.warn('Missing model:', item.model))
   );
 }
@@ -1009,6 +1028,14 @@ function addPlatforms({ res, data }) {
 
 /* A 3D model used as scenery: no plinth, no spotlight. Optional `block` makes it solid. */
 function addProp(p, { res, pending, blockers }) {
+  if (p.stand) {   // a crate or stand the piece sits on
+    const st = new THREE.Mesh(
+      new THREE.BoxGeometry(p.stand.w, p.stand.h, p.stand.d),
+      new THREE.MeshStandardMaterial({ color: p.stand.color ?? '#5a4632', roughness: 0.9 })
+    );
+    st.position.set(p.x, (p.y ?? 0) + p.stand.h / 2, p.z);
+    res.group.add(st);
+  }
   pending.push(gltfLoader.loadAsync(p.model).then((gltf) => {
     // A named piece from a pack (p.node), or the whole model. The piece is copied and reset to the origin.
     const found = p.node ? gltf.scene.getObjectByName(p.node) : gltf.scene;
@@ -1024,7 +1051,7 @@ function addProp(p, { res, pending, blockers }) {
     model.scale.setScalar(k);
     model.position.set(-center.x * k, -box.min.y * k, -center.z * k);
     const pivot = new THREE.Group();
-    pivot.position.set(p.x, p.y ?? 0, p.z);
+    pivot.position.set(p.x, (p.y ?? 0) + (p.stand?.h ?? 0), p.z);
     pivot.rotation.y = p.ry ?? 0;
     pivot.add(model);
     res.group.add(pivot);

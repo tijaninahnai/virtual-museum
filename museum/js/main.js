@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildRoom, disposeRoom } from './rooms.js';
+import { buildRoom, disposeRoom, grabbed } from './rooms.js';
 import { createPlayer } from './player.js';
 import { fadeIn, fadeOut } from './transition.js';
 import * as viewer from './viewer.js';
@@ -72,7 +72,9 @@ const player = createPlayer({
   pick,
   onTap(x, y) {
     const art = pick(x, y);
-    if (art) viewer.show(art);
+    if (!art) return;
+    if (art.pickup) grab(art);
+    else viewer.show(art);
   },
 });
 
@@ -105,7 +107,7 @@ async function enterRoom(id, spawn) {
     player.place(sx, sz, spawn.yaw ?? 0);
     armed = false;
     res.bornAt = clock.elapsedTime;
-    setInventory(data.pickups ?? []);
+    addCarried(data.pickups ?? []);
     await fadeIn();
     flashRoomName(data.name);
   } catch (err) {
@@ -206,17 +208,38 @@ boot().catch((err) => {
   flashRoomName('Could not load rooms. Serve this folder with a local server.', 6000);
 });
 
-/* Shows what the visitor is carrying in the top-right corner. */
-function setInventory(items) {
-  inventory = items.map((i) => i.id);
-  inventoryEl.replaceChildren(...items.map((i) => {
+/* What the visitor is carrying, shown in the top-right corner. */
+let carried = [];
+function renderInventory() {
+  inventoryEl.replaceChildren(...carried.map((i) => {
     const chip = document.createElement('span');
-    chip.textContent = i.label;
+    chip.textContent = i.worn ? `${i.label} (worn)` : i.label;
     return chip;
   }));
-  inventoryEl.hidden = items.length === 0;
+  inventoryEl.hidden = carried.length === 0;
+  inventory = carried.map((i) => i.id);
 }
-
+function addCarried(items) {
+  for (const it of items) {
+    if (!carried.some((c) => c.id === it.id)) carried.push({ id: it.id, label: it.label, worn: false });
+  }
+  renderInventory();
+}
+/* Taking an object off its stand, and putting it on. */
+function grab(item) {
+  const res = current.res;
+  const obj = res.pickables.find((p) => p.userData.art === item);
+  if (obj) {
+    obj.visible = false;
+    res.pickables = res.pickables.filter((p) => p !== obj);
+  }
+  grabbed.add(item.pickup.id);
+  if (!carried.some((c) => c.id === item.pickup.id)) {
+    carried.push({ id: item.pickup.id, label: item.pickup.label, worn: true });
+  }
+  renderInventory();
+  flashRoomName(`${item.pickup.label} on`, 1600);
+}
 /* The nearest floor point to a spawn, so an arrival can never leave the visitor inside something solid. */
 function freeSpawn(res, x, z) {
   if (res.footprint.walkable(x, z)) return [x, z];
