@@ -70,8 +70,8 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
   });
   canvas.addEventListener('pointercancel', () => { drag.on = false; });
 
-  function place(x, z, yaw = 0) {
-    Object.assign(state, { x, z, yaw });
+  function place(x, z, yaw = 0, y = 0) {
+    Object.assign(state, { x, z, yaw, y });
   }
 
   function setEnabled(value) {

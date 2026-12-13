@@ -920,6 +920,17 @@
             "z": -7,
             "yaw": 1.5708
           }
+        },
+        {
+          "x": 0,
+          "z": -10,
+          "to": "barelang",
+          "label": "Barelang Bridge",
+          "spawn": {
+            "x": -31.8,
+            "z": 0,
+            "yaw": 1.5708
+          }
         }
       ],
       "art": [
@@ -1121,6 +1132,257 @@
           "s": 1.0,
           "color": "#4a4038",
           "block": true
+        }
+      ]
+    },
+    {
+      "id": "barelang",
+      "name": "Barelang Bridge",
+      "outline": [
+        [
+          -34,
+          12
+        ],
+        [
+          34,
+          12
+        ],
+        [
+          34,
+          -6
+        ],
+        [
+          32.336,
+          -9.708
+        ],
+        [
+          27.507,
+          -13.053
+        ],
+        [
+          19.985,
+          -15.708
+        ],
+        [
+          10.507,
+          -17.413
+        ],
+        [
+          0.0,
+          -18.0
+        ],
+        [
+          -10.507,
+          -17.413
+        ],
+        [
+          -19.985,
+          -15.708
+        ],
+        [
+          -27.507,
+          -13.053
+        ],
+        [
+          -32.336,
+          -9.708
+        ],
+        [
+          -34,
+          -6
+        ]
+      ],
+      "height": 9,
+      "open": true,
+      "wallHeight": 1.2,
+      "spawn": {
+        "x": -26,
+        "z": 0,
+        "yaw": -1.5708,
+        "y": 4.8
+      },
+      "theme": {
+        "wall": "#8f9aa0",
+        "ceiling": "#dfe9ef",
+        "floor": "#1d5263",
+        "light": "#fff3dc",
+        "ambient": 1.1,
+        "roomLight": 25,
+        "spot": 25,
+        "objectSpot": 20,
+        "dust": 0,
+        "background": "#9ccbdc",
+        "fog": {
+          "color": "#bcdde8",
+          "near": 60,
+          "far": 115
+        }
+      },
+      "platforms": [
+        {
+          "x": 0,
+          "z": 0,
+          "w": 56,
+          "d": 3,
+          "y": 4.8,
+          "color": "#4a4a4a"
+        }
+      ],
+      "ramps": [
+        {
+          "axis": "x",
+          "x0": -34,
+          "x1": -28,
+          "z": 0,
+          "w": 3,
+          "from": 0,
+          "to": 4.8
+        },
+        {
+          "axis": "x",
+          "x0": 28,
+          "x1": 31,
+          "z": 0,
+          "w": 3,
+          "from": 4.8,
+          "to": 0
+        }
+      ],
+      "rocks": [
+        {
+          "x": 0,
+          "z": -3.25,
+          "w": 68,
+          "d": 3.5,
+          "top": 4.8
+        },
+        {
+          "x": 0,
+          "z": 4.5,
+          "w": 68,
+          "d": 6,
+          "top": 4.8
+        },
+        {
+          "x": 0,
+          "z": 9.75,
+          "w": 68,
+          "d": 4.5,
+          "top": 4.8
+        }
+      ],
+      "objects": [
+        {
+          "model": "models/barelang_bridge.glb",
+          "title": "Barelang Bridge",
+          "x": 1.21,
+          "z": 0,
+          "y": -0.77,
+          "noPlinth": true,
+          "length": 95.23
+        },
+        {
+          "model": "models/yellow_gokart.glb",
+          "title": "Yellow go-kart",
+          "x": -10,
+          "z": 0,
+          "y": 4.8,
+          "noPlinth": true,
+          "length": 2.85,
+          "ry": 1.5708,
+          "drive": true
+        },
+        {
+          "model": "models/red_gokart.glb",
+          "title": "Red go-kart",
+          "x": -15,
+          "z": 0,
+          "y": 4.8,
+          "noPlinth": true,
+          "length": 2.85,
+          "ry": 1.5708,
+          "drive": true
+        },
+        {
+          "model": "models/painting_easels.glb",
+          "title": "Painting easels",
+          "x": -22,
+          "z": -0.9,
+          "y": 4.8,
+          "noPlinth": true,
+          "length": 3.34,
+          "ry": 0,
+          "solid": {
+            "w": 3.4,
+            "d": 1.5,
+            "h": 2.1
+          }
+        },
+        {
+          "model": "models/telescope.glb",
+          "title": "Telescope",
+          "x": 5,
+          "z": -1,
+          "y": 4.8,
+          "noPlinth": true,
+          "height": 1.81,
+          "ry": 3.14159,
+          "solid": {
+            "w": 1.0,
+            "d": 1.0,
+            "h": 1.8
+          }
+        },
+        {
+          "model": "models/ocarina_beach.glb",
+          "title": "Ocarina Beach",
+          "x": 0,
+          "z": -58,
+          "y": 0,
+          "noPlinth": true,
+          "length": 86,
+          "ry": 0
+        },
+        {
+          "model": "models/mbk_booster.glb",
+          "title": "MBK Booster",
+          "x": 32.5,
+          "z": 0,
+          "y": 0,
+          "noPlinth": true,
+          "length": 1.94,
+          "ry": 1.5708
+        }
+      ],
+      "art": [
+        {
+          "title": "Frame",
+          "x": -6,
+          "y": 5.6,
+          "z": -1.7,
+          "ry": 0,
+          "w": 1.1
+        },
+        {
+          "title": "Frame",
+          "x": 6,
+          "y": 5.6,
+          "z": -1.7,
+          "ry": 0,
+          "w": 1.1
+        }
+      ],
+      "doors": [
+        {
+          "x": -34,
+          "z": 0,
+          "to": "tumpak",
+          "label": "Tumpak Sewu",
+          "spawn": {
+            "x": 0,
+            "z": -7.8,
+            "yaw": 3.14159
+          }
         }
       ]
     }

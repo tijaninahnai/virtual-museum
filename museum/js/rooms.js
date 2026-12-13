@@ -21,7 +21,7 @@ export async function buildRoom(data) {
 
   const footprint = data.outline ? outlineFootprint(data.outline) : buildFootprint(rects);
   const group = new THREE.Group();
-  const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0, ropes: data.ropes ?? [] };
+  const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0, ropes: data.ropes ?? [], vehicles: [] };
   const ramps = data.ramps ?? [];
   // Rock tops marked walk can be stood on, the same as a platform
   const platforms = [
@@ -638,7 +638,8 @@ function addObject(item, ctx) {
       pivot.userData.art = item;
       res.group.add(pivot);
       res.pickables.push(pivot);
-      res.anim.push((tm) => {
+      if (item.drive) res.vehicles.push({ item, pivot, x: item.x, z: item.z, yaw: (item.ry ?? 0) - Math.PI, speed: 0 });   // driven by main.js
+      if (!item.drive) res.anim.push((tm) => {
         pivot.position.y = baseY + Math.sin(tm * (item.bobSpeed ?? 1)) * (item.bob ?? 0);
         pivot.rotation.y = (item.ry ?? 0) + tm * (item.spin ?? 0);
         pivot.rotation.z = Math.sin(tm * (item.bobSpeed ?? 1) * 0.5) * (item.sway ?? 0);
@@ -745,8 +746,9 @@ function addOutlineShell(ctx) {
     let nz = dx / L;
     if (nx * (c[0] - mx) + nz * (c[1] - mz) < 0) { nx = -nx; nz = -nz; }   // ...the one pointing into the room
 
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(L + WALL, h, WALL), wallMat);
-    wall.position.set(mx + (nx * WALL) / 2, h / 2, mz + (nz * WALL) / 2);
+    const wh = data.wallHeight ?? h;      // a low wall (a parapet) lets the view carry on past it
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(L + WALL, wh, WALL), wallMat);
+    wall.position.set(mx + (nx * WALL) / 2, wh / 2, mz + (nz * WALL) / 2);
     wall.rotation.y = Math.atan2(-dz, dx);
     res.group.add(wall);
   }
@@ -765,7 +767,8 @@ function addOutlineShell(ctx) {
   ceil.rotation.x = Math.PI / 2;
   ceil.position.y = h - 0.005;
 
-  res.group.add(floor, ceil);
+  res.group.add(floor);
+  if (!data.open) res.group.add(ceil);      // open-air rooms have no ceiling
 }
 
 /* A picture that bends along a run of outline points, so it follows a curved wall. */

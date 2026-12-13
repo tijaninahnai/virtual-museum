@@ -44,7 +44,10 @@ const tmp = new THREE.Vector3();
 let climbing = null;     // { rope, y } while the visitor is on a rope
 let climbLock = false;   // after reaching an end, wait until the keys are released
 let climbHeld = 0;       // +1 while the on-screen Climb button is held, -1 for Down
-let climbDrag = 0;       // metres dragged up (+) or down (-) on the screen since the last frame
+let climbDrag = 0;
+let driving = null;                        // the go-kart record while the visitor drives one
+const KART_Y = 4.8;                        // the height of the bridge deck
+const kartHud = document.getElementById('kartHud');       // metres dragged up (+) or down (-) on the screen since the last frame
 let thirdPerson = true;     // third person by default; the button switches to first person
 const climbEl = document.getElementById('climb');
 for (const [btn, dir] of [[document.getElementById('climbUp'), 1], [document.getElementById('climbDown'), -1]]) {
@@ -83,6 +86,7 @@ const player = createPlayer({
   onTap(x, y) {
     const art = pick(x, y);
     if (!art) return;
+    if (art.drive) { tryEnterKart(art); return; }
     if (art.pickup) grab(art);
     else viewer.show(art);
   },
@@ -111,12 +115,15 @@ async function enterRoom(id, spawn) {
     scene.add(res.group);
     current = { data, res };
     climbing = null;
+    driving = null;
+    kartHud.hidden = true;
+    avatar.setShown(thirdPerson);
     climbLock = false;
     const look = data.theme ?? {};
     scene.background = new THREE.Color(look.background ?? '#101312');
     scene.fog = look.fog ? new THREE.Fog(look.fog.color, look.fog.near ?? 8, look.fog.far ?? 30) : null;
     const [sx, sz] = freeSpawn(res, spawn.x, spawn.z);
-    player.place(sx, sz, spawn.yaw ?? 0);
+    player.place(sx, sz, spawn.yaw ?? 0, spawn.y ?? 0);
     armed = false;
     res.bornAt = clock.elapsedTime;
     addCarried(data.pickups ?? []);
@@ -181,10 +188,11 @@ function tick() {
     const rampRaw = THREE.MathUtils.clamp((t - res.bornAt) / 1.6, 0, 1);
     const ramp = 1 - Math.pow(1 - rampRaw, 3);        // ease-out
 
-    const free = !busy && !viewer.isOpen();
+    const free = !busy && !viewer.isOpen() && !driving;
+    if (driving) drive(dt);
     if (free) updateClimb(dt, res);
     player.setEnabled(free && !climbing);
-    player.update(dt, { walkable: res.footprint.walkable, avatar: thirdPerson && !!avatar.model, groundY: climbing ? (x, z, y) => y : res.groundY });
+    player.update(dt, { walkable: res.footprint.walkable, avatar: (driving || thirdPerson) && !!avatar.model, groundY: climbing ? (x, z, y) => y : res.groundY });
     updateClimbHud(res, free);
     if (free) carryOnConveyors(dt, res);
     avatar.follow(player.state);
@@ -326,3 +334,44 @@ viewBtn.addEventListener('click', () => {
   avatar.setShown(thirdPerson);
   viewBtn.textContent = thirdPerson ? '1st person' : '3rd person';   // the button names the view it switches to
 });
+
+/* Go-karts on the bridge: tap one to get in, drive with the arrow keys or the pad, then press E or Get out. */
+document.getElementById('exitKart').addEventListener('click', () => exitKart());
+addEventListener('keydown', (e) => { if (driving && e.key.toLowerCase() === 'e') exitKart(); });
+
+function tryEnterKart(item) {
+  const rec = current?.res.vehicles.find((v) => v.item === item);
+  if (!rec || driving) return;
+  const s = player.state;
+  if (Math.hypot(s.x - rec.x, s.z - rec.z) > 3.5) { flashRoomName('Walk closer to get in', 1500); return; }
+  driving = rec;
+  avatar.setShown(false);
+  kartHud.hidden = false;
+}
+
+function drive(dt) {
+  const v = driving;
+  const input = player.input;
+  v.speed += ((input.f - input.b) * 7 - v.speed * 0.8) * dt;        // accelerate, roll to a stop
+  v.speed = THREE.MathUtils.clamp(v.speed, -3, 9);
+  v.yaw += (input.l - input.r) * 1.6 * dt * Math.min(1, Math.abs(v.speed) / 3) * (v.speed < 0 ? -1 : 1);
+  v.x += -Math.sin(v.yaw) * v.speed * dt;
+  v.z += -Math.cos(v.yaw) * v.speed * dt;
+  if (Math.abs(v.x) > 27.5) { v.x = Math.sign(v.x) * 27.5; v.speed = 0; }   // stay on the bridge
+  if (Math.abs(v.z) > 0.9) { v.z = Math.sign(v.z) * 0.9; v.speed = 0; }
+  v.pivot.position.set(v.x, KART_Y, v.z);
+  v.pivot.rotation.y = v.yaw + Math.PI;
+  Object.assign(player.state, { x: v.x, z: v.z, yaw: v.yaw, y: KART_Y });
+}
+
+function exitKart() {
+  const v = driving;
+  if (!v) return;
+  const rx = Math.cos(v.yaw);      // the right-hand side of the kart
+  const rz = -Math.sin(v.yaw);
+  const side = Math.abs(v.z + rz * 1.1) <= 1.2 ? 1 : -1;
+  player.place(v.x + side * rx * 1.1, v.z + side * rz * 1.1, v.yaw, KART_Y);
+  driving = null;
+  kartHud.hidden = true;
+  avatar.setShown(thirdPerson);
+}
