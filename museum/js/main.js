@@ -276,7 +276,8 @@ function updateClimb(dt, res) {
   climbDrag = 0;
   const up = input.f > 0 || climbHeld > 0 || pull > 0;
   const down = input.b > 0 || climbHeld < 0 || pull < 0;
-  if (!up && !down) climbLock = false;
+  // After coming down you stay free of the rope until you have walked away from it
+  if (climbLock && !res.ropes.some((r) => Math.hypot(s.x - r.x, s.z - r.z) < 1.6)) climbLock = false;
   if (climbLock) return;
   if (!climbing) {
     if (!up && !down) return;
@@ -295,16 +296,14 @@ function updateClimb(dt, res) {
   s.x = rope.x;
   s.z = rope.z;
   s.y = climbing.y;
-  if ((up && climbing.y >= rope.top) || (down && climbing.y <= 0)) {
-    climbing = null;
-    climbLock = true;
-  }
+  if (up && climbing.y >= rope.top) climbing = null;                                   // at the top you stand on the cliff
+  else if (down && climbing.y <= 0) { climbing = null; climbLock = true; }             // on the ground you are free
 }
 
 /* A vertical drag next to a rope climbs it: drag up to go up, 50 px of drag per metre.
    Returns false when the drag should tilt the view instead. */
 function dragClimb(dy) {
-  if (!current || busy || viewer.isOpen()) return false;
+  if (!current || busy || viewer.isOpen() || climbLock) return false;
   const s = player.state;
   const rope = climbing ? climbing.rope : current.res.ropes.find((r) => Math.hypot(s.x - r.x, s.z - r.z) < 1.2);
   if (!rope) return false;
@@ -316,7 +315,7 @@ function dragClimb(dy) {
 function updateClimbHud(res, free) {
   const s = player.state;
   const near = free && res.ropes.some((r) => Math.hypot(s.x - r.x, s.z - r.z) < 1.6);
-  climbEl.hidden = !near;
+  climbEl.hidden = !near || climbLock;
 }
 
 player.setVerticalDrag(dragClimb);

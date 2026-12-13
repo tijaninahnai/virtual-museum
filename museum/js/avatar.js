@@ -3,6 +3,9 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 const loader = new GLTFLoader();
 
+/* The file names in models/ for each character. */
+const MODEL_FILES = { male: 'Tijani.glb', female: 'aulia.glb' };
+
 /* The visitor character. Lives in the scene, not in a room, so it stays put when you change rooms. */
 export function createAvatar(scene, statusEl) {
   const look = { gender: 'male', hair: 'Hair_Short', outfit: 'Outfit_Casual', color: '#3b6ea8' };
@@ -26,7 +29,7 @@ export function createAvatar(scene, statusEl) {
     look.gender = gender;
     try {
       if (!cache[gender]) {
-        const gltf = await loader.loadAsync(`models/${gender}.glb`);
+        const gltf = await loader.loadAsync(`models/${MODEL_FILES[gender]}`);
         gltf.scene.traverse((o) => {
           if (o.isMesh && !Array.isArray(o.material)) o.material = o.material.clone();
         });
@@ -45,7 +48,7 @@ export function createAvatar(scene, statusEl) {
         cache[gender] = holder;
       }
     } catch (err) {
-      statusEl.textContent = `Add models/${gender}.glb to show this character.`;
+      statusEl.textContent = `Add models/${MODEL_FILES[gender]} to show this character.`;
       console.warn(err);
       return;
     }
