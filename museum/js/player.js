@@ -11,7 +11,7 @@ const clamp = THREE.MathUtils.clamp;
 
 /* Owns the camera and walking: keyboard, on-screen pad, drag to look, tap detection, and head bob. */
 export function createPlayer({ canvas, camera, pick, onTap }) {
-  const state = { x: 0, z: 6, y: 0, yaw: 0, pitch: 0, stride: 0, moving: 0, breath: 0 };
+  const state = { x: 0, z: 6, y: 0, yaw: 0, pitch: 0, stride: 0, moving: 0, breath: 0, scale: 1, lookScale: 1 };
   const input = { f: 0, b: 0, l: 0, r: 0 };
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0 };
   let enabled = true;
@@ -52,8 +52,8 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
       // A mostly vertical drag next to a rope climbs it instead of tilting the view
       const climbing = Math.abs(dy) > Math.abs(dx) && verticalDrag(dy);
       if (!climbing) {
-        state.yaw -= dx * 0.005;
-        state.pitch = clamp(state.pitch - dy * 0.005, -1.2, 1.2);
+        state.yaw -= dx * 0.005 * state.lookScale;
+        state.pitch = clamp(state.pitch - dy * 0.005 * state.lookScale, -1.2, 1.2);
       }
       drag.x = e.clientX;
       drag.y = e.clientY;
@@ -94,8 +94,8 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
 
     const nx = state.x + mx * step;
     const nz = state.z + mz * step;
-    if (walkable(nx, state.z, 0.5, state.y)) state.x = nx;     // each axis is tried on its own, so you slide along walls
-    if (walkable(state.x, nz, 0.5, state.y)) state.z = nz;
+    if (walkable(nx, state.z, 0.5, groundY(nx, state.z, state.y))) state.x = nx;     // each axis is tried on its own, so you slide along walls
+    if (walkable(state.x, nz, 0.5, groundY(state.x, nz, state.y))) state.z = nz;
 
     state.y = groundY(state.x, state.z, state.y);
     state.breath += dt;
@@ -105,12 +105,15 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
               + Math.sin(state.breath * 1.6) * 0.008;
 
     if (avatar) {
-      let d = 3.5;
-      while (d > 0.8 && !walkable(state.x + sin * d, state.z + cos * d, 0.3, state.y)) d -= 0.2;
-      camera.position.set(state.x + sin * d, state.y + 2.4 + bob, state.z + cos * d);
-      camera.lookAt(state.x, state.y + 1.4, state.z);
+      // the pitch (drag up or down) moves the camera up and down around the visitor
+      const el = clamp(0.28 + state.pitch * 0.6, -0.3, 1.25);
+      const k = state.scale;
+      let d = 3.5 * k;
+      while (d > 0.8 * k && !walkable(state.x + sin * d * Math.cos(el), state.z + cos * d * Math.cos(el), 0.3, state.y)) d -= 0.2 * k;
+      camera.position.set(state.x + sin * d * Math.cos(el), state.y + 1.4 * k + d * Math.sin(el) + bob, state.z + cos * d * Math.cos(el));
+      camera.lookAt(state.x, state.y + 1.4 * k, state.z);
     } else {
-      camera.position.set(state.x, state.y + 1.6 + bob, state.z);
+      camera.position.set(state.x, state.y + 1.6 * state.scale + bob, state.z);
       camera.rotation.set(state.pitch, state.yaw, 0, 'YXZ');
     }
   }

@@ -47,7 +47,9 @@ let climbHeld = 0;       // +1 while the on-screen Climb button is held, -1 for 
 let climbDrag = 0;
 let driving = null;                        // the go-kart record while the visitor drives one
 const KART_Y = 4.8;                        // the height of the bridge deck
-const kartHud = document.getElementById('kartHud');       // metres dragged up (+) or down (-) on the screen since the last frame
+const kartHud = document.getElementById('kartHud');
+const scopeEl = document.getElementById('scope');
+let scopeOn = null;                        // the telescope being looked through, if any       // metres dragged up (+) or down (-) on the screen since the last frame
 let thirdPerson = true;     // third person by default; the button switches to first person
 const climbEl = document.getElementById('climb');
 for (const [btn, dir] of [[document.getElementById('climbUp'), 1], [document.getElementById('climbDown'), -1]]) {
@@ -87,6 +89,7 @@ const player = createPlayer({
     const art = pick(x, y);
     if (!art) return;
     if (art.drive) { tryEnterKart(art); return; }
+    if (art.scope) { enterScope(art); return; }
     if (art.pickup) grab(art);
     else viewer.show(art);
   },
@@ -115,9 +118,12 @@ async function enterRoom(id, spawn) {
     scene.add(res.group);
     current = { data, res };
     climbing = null;
+    player.state.scale = data.visitorScale ?? 1;
+    avatar.setScale(data.visitorScale ?? 1);
     driving = null;
     kartHud.hidden = true;
     avatar.setShown(thirdPerson);
+    if (scopeOn) exitScope();
     climbLock = false;
     const look = data.theme ?? {};
     scene.background = new THREE.Color(look.background ?? '#101312');
@@ -188,12 +194,13 @@ function tick() {
     const rampRaw = THREE.MathUtils.clamp((t - res.bornAt) / 1.6, 0, 1);
     const ramp = 1 - Math.pow(1 - rampRaw, 3);        // ease-out
 
-    const free = !busy && !viewer.isOpen() && !driving;
+    const free = !busy && !viewer.isOpen() && !driving && !scopeOn;
     if (driving) drive(dt);
     if (free) updateClimb(dt, res);
     player.setEnabled(free && !climbing);
-    player.update(dt, { walkable: res.footprint.walkable, avatar: (driving || thirdPerson) && !!avatar.model, groundY: climbing ? (x, z, y) => y : res.groundY });
+    if (!scopeOn) player.update(dt, { walkable: res.footprint.walkable, avatar: (driving || thirdPerson) && !!avatar.model, groundY: climbing ? (x, z, y) => y : res.groundY });
     updateClimbHud(res, free);
+    if (scopeOn) positionScope(dt);
     if (free) carryOnConveyors(dt, res);
     avatar.follow(player.state);
     updateVideos(dt);
@@ -305,7 +312,7 @@ function updateClimb(dt, res) {
   s.z = rope.z;
   s.y = climbing.y;
   if (up && climbing.y >= rope.top) climbing = null;                                   // at the top you stand on the cliff
-  else if (down && climbing.y <= 0) { climbing = null; climbLock = true; }             // on the ground you are free
+  else if (down && climbing.y <= 0) { s.z = rope.standZ ?? s.z; climbing = null; climbLock = true; }             // on the ground you are free
 }
 
 /* A vertical drag next to a rope climbs it: drag up to go up, 50 px of drag per metre.
@@ -352,8 +359,8 @@ function tryEnterKart(item) {
 function drive(dt) {
   const v = driving;
   const input = player.input;
-  v.speed += ((input.f - input.b) * 7 - v.speed * 0.8) * dt;        // accelerate, roll to a stop
-  v.speed = THREE.MathUtils.clamp(v.speed, -3, 9);
+  v.speed += ((input.f - input.b) * 10 - v.speed * 0.8) * dt;        // accelerate, roll to a stop
+  v.speed = THREE.MathUtils.clamp(v.speed, -4, 14);
   v.yaw += (input.l - input.r) * 1.6 * dt * Math.min(1, Math.abs(v.speed) / 3) * (v.speed < 0 ? -1 : 1);
   v.x += -Math.sin(v.yaw) * v.speed * dt;
   v.z += -Math.cos(v.yaw) * v.speed * dt;
@@ -374,4 +381,47 @@ function exitKart() {
   driving = null;
   kartHud.hidden = true;
   avatar.setShown(thirdPerson);
+}
+
+/* The telescope: stand close and tap it to look through. Drag, or use the arrow keys, to swing the view.
+   Close (or Escape) to step away; you turn back to where you were standing. */
+document.getElementById('scopeClose').addEventListener('click', () => exitScope());
+addEventListener('keydown', (e) => { if (scopeOn && e.key === 'Escape') exitScope(); });
+
+function enterScope(item) {
+  if (scopeOn) return;
+  const s = player.state;
+  if (Math.hypot(s.x - item.x, s.z - item.z) > 3.5) { flashRoomName('Walk closer to look through', 1500); return; }
+  scopeOn = { item, fov: camera.fov, yaw: s.yaw, pitch: s.pitch };   // remember where you were looking
+  const dx = item.scope.x - item.x;
+  const dy = item.scope.y - (item.y + 0.9);
+  const dz = item.scope.z - item.z;
+  s.yaw = Math.atan2(-dx, -dz);                        // start looking at the target
+  s.pitch = Math.atan2(dy, Math.hypot(dx, dz));
+  s.lookScale = 0.2;                                   // a small drag swings the view only a little
+  camera.fov = 7;
+  camera.updateProjectionMatrix();
+  scopeEl.hidden = false;
+}
+
+function positionScope(dt) {
+  const it = scopeOn.item;
+  const s = player.state;
+  const input = player.input;
+  s.yaw += (input.l - input.r) * 0.25 * dt;            // the arrow keys swing the view too
+  s.pitch = THREE.MathUtils.clamp(s.pitch + (input.f - input.b) * 0.2 * dt, -1.2, 1.2);
+  camera.position.set(it.x, it.y + 0.9, it.z);         // the eyepiece stays at the telescope
+  camera.rotation.set(s.pitch, s.yaw, 0, 'YXZ');
+}
+
+function exitScope() {
+  if (!scopeOn) return;
+  const s = player.state;
+  camera.fov = scopeOn.fov;
+  camera.updateProjectionMatrix();
+  s.lookScale = 1;
+  s.yaw = scopeOn.yaw;
+  s.pitch = scopeOn.pitch;
+  scopeEl.hidden = true;
+  scopeOn = null;
 }

@@ -12,6 +12,7 @@ export function createAvatar(scene, statusEl) {
   const cache = {};
   let model = null;
   let shown = true;
+  let scale = 1;
 
   function applyLook() {
     if (!model) return;
@@ -55,6 +56,7 @@ export function createAvatar(scene, statusEl) {
     if (look.gender !== gender) return;      // the user switched again while loading
     if (model) model.visible = false;
     model = cache[gender];
+    model.scale.setScalar(scale);
     model.visible = shown;
     statusEl.textContent = '';
     applyLook();
@@ -69,6 +71,7 @@ export function createAvatar(scene, statusEl) {
 
   return {
     setShown: (v) => { shown = v; if (model) model.visible = v; },
+    setScale: (k) => { scale = k; if (model) model.scale.setScalar(k); },
     setGender,
     applyLook,
     follow,

@@ -297,3 +297,37 @@ figcaption {
   font: inherit;
   touch-action: manipulation;
 }
+
+.scope {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0) 38vmin, #000 39vmin);
+}
+.scope::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 78vmin;
+  height: 78vmin;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  border: 3px solid #c7a866;
+  pointer-events: none;
+}
+
+.scope-close {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  right: 12px;
+  pointer-events: auto;
+  min-height: 44px;
+  padding: .5em 1em;
+  border: 1px solid rgba(236, 230, 216, .35);
+  border-radius: 10px;
+  background: rgba(29, 35, 32, .85);
+  color: var(--paper);
+  font: inherit;
+}

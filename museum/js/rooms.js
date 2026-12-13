@@ -1,4 +1,9 @@
 import * as THREE from 'three';
+import { parsePicture, assignFrames } from './pictures.js';
+
+const modelCache = new Map();          // each model file is downloaded and parsed once, then copied for each use
+let PICTURES = [];                     // the pictures found in art/, already named as <room>_<number>_<title>
+let picturesLoaded = false;
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildFootprint, outlineFootprint, boundsRect, centroid, sideOf, subtract, WALL } from './footprint.js';
 
@@ -12,6 +17,7 @@ const isVideo = (src) => /\.(mp4|webm)$/i.test(src);
 /* Builds one room from its rooms.json entry. Resolves once images and models have loaded.
    res.anim holds per-frame functions (time, ramp). ramp goes 0 to 1 as the room fades in. */
 export async function buildRoom(data) {
+  if (!picturesLoaded) await loadPictures();
   const h = data.height ?? 6;
   const t = data.theme ?? {};
   const rects = data.outline
@@ -43,7 +49,7 @@ export async function buildRoom(data) {
     for (const p of platforms) {
       if (Math.abs(x - p.x) <= p.w / 2 && Math.abs(z - p.z) <= p.d / 2 && y >= p.y - 0.5) return p.y;
     }
-    return 0;
+    return data.floorY ?? 0;     // a room can sit higher (Tumpak Sewu's lagoon is above the floor)
   };
 
   // Things visitors can't walk through: objects, plinths and conveyor rails.
@@ -86,6 +92,16 @@ export async function buildRoom(data) {
   if (t.smoke) addSmoke(typeof t.smoke === 'number' ? t.smoke : t.smoke.count, ctx, typeof t.smoke === 'number' ? {} : t.smoke);
   (data.conveyors ?? []).forEach((c) => addConveyor(c, ctx));
   (data.doors ?? []).forEach((d) => addDoor(d, ctx));
+  (data.tunnels ?? []).forEach((t) => addTunnel(t, ctx));
+  // Pictures named <room>_<number>_<title> fill the frames of their room, in the order of their numbers
+  if (data.frames) {
+    const { placed } = assignFrames(PICTURES.filter((p) => p.room === data.id), data.frames);
+    data.frames.forEach((f, i) => {
+      const item = { title: 'Empty frame', x: f.x, y: f.y, z: f.z, ry: f.ry ?? 0, w: f.w ?? 1.1 };
+      if (placed[i]) { item.title = placed[i].title || placed[i].file; item.src = `art/${encodeURIComponent(placed[i].file)}`; }
+      addArt(item, ctx);
+    });
+  }
   (data.signs ?? []).forEach((s) => addSign(s, ctx));
   (data.murals ?? []).forEach((m) => addMural(m, ctx));
   (data.art ?? []).forEach((item) => addArt(item, ctx));
@@ -619,8 +635,9 @@ function addObject(item, ctx) {
   res.group.add(spot, spot.target);
 
   pending.push(
-    gltfLoader.loadAsync(item.model).then((gltf) => {
+    loadModel(item.model).then((gltf) => {
       const model = gltf.scene;
+      model.traverse((o) => { if (o.isMesh && item.hideParts?.some((p) => o.name.includes(p))) o.visible = false; });
       const box = new THREE.Box3().setFromObject(model);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
@@ -1163,7 +1180,7 @@ function insideTriangle(px, pz, a, b, c) {
 function addEnvironment(env, ctx) {
   const { res, h, rects, pending } = ctx;
   const r = rects[0];
-  pending.push(gltfLoader.loadAsync(env.model).then((gltf) => {
+  pending.push(loadModel(env.model).then((gltf) => {
     const model = gltf.scene;
     model.traverse((o) => {
       if (!o.isMesh) return;
@@ -1241,4 +1258,57 @@ function addRope(r, { res }) {
   );
   anchor.position.set(r.x, r.top + 0.06, r.z);
   res.group.add(anchor);
+}
+
+/* Each model file is loaded once and copied for each use, so going back into a room is quick. */
+function loadModel(url) {
+  if (!modelCache.has(url)) modelCache.set(url, gltfLoader.loadAsync(url));
+  return modelCache.get(url).then((gltf) => ({ scene: gltf.scene.clone(true) }));
+}
+
+/* The art/ folder is read from its listing, so new pictures are found on the next page load. */
+async function loadPictures() {
+  picturesLoaded = true;
+  try {
+    const html = await (await fetch('art/')).text();
+    const names = [...html.matchAll(/href="([^"?#]+\.(?:jpe?g|png|webp|gif))"/gi)]
+      .map((m) => decodeURIComponent(m[1].split('/').pop()));
+    PICTURES = [...new Set(names)].map(parsePicture);
+  } catch (err) {
+    console.warn('Could not read the art/ folder', err);
+  }
+}
+
+/* A tunnel mouth: a concrete arch round a dark opening, with a sign. Its door to the next room comes later. */
+function addTunnel(t, { res }) {
+  const w = t.w ?? 3;
+  const h = t.h ?? 3.2;
+  const r = w / 2;
+  const arch = (pad, base) => {
+    const p = new THREE.Shape();
+    p.moveTo(-r - pad, base);
+    p.lineTo(-r - pad, h - r);
+    p.absarc(0, h - r, r + pad, Math.PI, 0, true);
+    p.lineTo(r + pad, base);
+    p.lineTo(-r - pad, base);
+    return p;
+  };
+  const frame = arch(0.5, 0);
+  frame.holes.push(arch(0, 0));
+  const concrete = new THREE.Mesh(
+    new THREE.ShapeGeometry(frame),
+    new THREE.MeshStandardMaterial({ color: 0x9a948c, roughness: 0.95, side: THREE.DoubleSide })
+  );
+  const opening = new THREE.Mesh(
+    new THREE.ShapeGeometry(arch(0, 0)),
+    new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide })
+  );
+  opening.position.z = -0.05;            // the dark opening, just behind the frame
+  const sign = makeSign(t.label ?? 'Tunnel');
+  sign.position.set(0, h + 0.5, 0.1);
+  const g = new THREE.Group();
+  g.add(concrete, opening, sign);
+  g.position.set(t.x, t.y ?? 0, t.z);
+  g.rotation.y = t.ry ?? 0;
+  res.group.add(g);
 }
