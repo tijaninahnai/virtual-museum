@@ -21,9 +21,13 @@ export async function buildRoom(data) {
 
   const footprint = data.outline ? outlineFootprint(data.outline) : buildFootprint(rects);
   const group = new THREE.Group();
-  const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0 };
+  const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0, ropes: data.ropes ?? [] };
   const ramps = data.ramps ?? [];
-  const platforms = data.platforms ?? [];
+  // Rock tops marked walk can be stood on, the same as a platform
+  const platforms = [
+    ...(data.platforms ?? []),
+    ...(data.rocks ?? []).filter((r) => r.walk).map((r) => ({ x: r.x, z: r.z, w: r.w, d: r.d, y: r.top })),
+  ];
   // Height of the floor at (x, z). y is where the visitor already is, so they stay up on a platform
   // and only come down by walking off its edge or back down the ramp.
   res.groundY = (x, z, y) => {
@@ -86,6 +90,7 @@ export async function buildRoom(data) {
   (data.murals ?? []).forEach((m) => addMural(m, ctx));
   (data.art ?? []).forEach((item) => addArt(item, ctx));
   (data.objects ?? []).forEach((item) => addObject(item, ctx));
+  (data.ropes ?? []).forEach((r) => addRope(r, ctx));
   (data.plants ?? []).forEach((p) => addPlant(p, ctx));
   (data.props ?? []).forEach((p) => addProp(p, ctx));
   (data.vents ?? []).forEach((v) => addVent(v, ctx));
@@ -590,6 +595,8 @@ function addObject(item, ctx) {
     plinth.position.set(item.x, 0.5, item.z);
     res.group.add(plinth);
   }
+
+  if (item.solid) blockers.push({ x: item.x, z: item.z, w: item.solid.w, d: item.solid.d, top: baseY + item.solid.h });
 
   if (item.legs) {   // four slim legs; the space between them stays open
     const legMat = new THREE.MeshStandardMaterial({ color: 0x3a3430, roughness: 0.6 });
@@ -1215,4 +1222,20 @@ function addXRamp(r, res) {
   ramp.rotation.z = Math.atan2(dy, dx);
   ramp.position.set((r.x0 + r.x1) / 2, (r.from + r.to) / 2, r.z);
   res.group.add(ramp);
+}
+
+/* A rope hanging down from a landing to the ground. Stand in front of it and climb. */
+function addRope(r, { res }) {
+  const rope = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.04, 0.04, r.top, 8),
+    new THREE.MeshStandardMaterial({ color: 0xd8c39a, roughness: 0.9 })
+  );
+  rope.position.set(r.x, r.top / 2, r.z);
+  res.group.add(rope);
+  const anchor = new THREE.Mesh(
+    new THREE.BoxGeometry(0.3, 0.12, 0.3),
+    new THREE.MeshStandardMaterial({ color: 0x5a4632, roughness: 0.8 })
+  );
+  anchor.position.set(r.x, r.top + 0.06, r.z);
+  res.group.add(anchor);
 }

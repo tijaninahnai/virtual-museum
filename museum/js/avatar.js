@@ -8,6 +8,7 @@ export function createAvatar(scene, statusEl) {
   const look = { gender: 'male', hair: 'Hair_Short', outfit: 'Outfit_Casual', color: '#3b6ea8' };
   const cache = {};
   let model = null;
+  let shown = true;
 
   function applyLook() {
     if (!model) return;
@@ -29,9 +30,19 @@ export function createAvatar(scene, statusEl) {
         gltf.scene.traverse((o) => {
           if (o.isMesh && !Array.isArray(o.material)) o.material = o.material.clone();
         });
-        gltf.scene.visible = false;
-        scene.add(gltf.scene);
-        cache[gender] = gltf.scene;
+        // Scale each model to a real height of 1.75 m, with its feet on the floor and centred on the spot
+        gltf.scene.updateMatrixWorld(true);
+        const raw = new THREE.Box3().setFromObject(gltf.scene);
+        gltf.scene.scale.setScalar(1.75 / raw.getSize(new THREE.Vector3()).y);
+        const holder = new THREE.Group();
+        holder.add(gltf.scene);
+        holder.updateMatrixWorld(true);
+        const box = new THREE.Box3().setFromObject(holder);
+        const centre = box.getCenter(new THREE.Vector3());
+        gltf.scene.position.set(-centre.x, -box.min.y, -centre.z);
+        holder.visible = false;
+        scene.add(holder);
+        cache[gender] = holder;
       }
     } catch (err) {
       statusEl.textContent = `Add models/${gender}.glb to show this character.`;
@@ -41,7 +52,7 @@ export function createAvatar(scene, statusEl) {
     if (look.gender !== gender) return;      // the user switched again while loading
     if (model) model.visible = false;
     model = cache[gender];
-    model.visible = true;
+    model.visible = shown;
     statusEl.textContent = '';
     applyLook();
   }
@@ -54,6 +65,7 @@ export function createAvatar(scene, statusEl) {
   }
 
   return {
+    setShown: (v) => { shown = v; if (model) model.visible = v; },
     setGender,
     applyLook,
     follow,

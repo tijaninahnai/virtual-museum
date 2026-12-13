@@ -15,6 +15,7 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
   const input = { f: 0, b: 0, l: 0, r: 0 };
   const drag = { on: false, x: 0, y: 0, sx: 0, sy: 0 };
   let enabled = true;
+  let verticalDrag = () => false;
 
   addEventListener('keydown', (e) => {
     const k = KEYS[e.key.toLowerCase()];
@@ -46,8 +47,14 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
 
   canvas.addEventListener('pointermove', (e) => {
     if (drag.on) {
-      state.yaw -= (e.clientX - drag.x) * 0.005;
-      state.pitch = clamp(state.pitch - (e.clientY - drag.y) * 0.005, -1.2, 1.2);
+      const dx = e.clientX - drag.x;
+      const dy = e.clientY - drag.y;
+      // A mostly vertical drag next to a rope climbs it instead of tilting the view
+      const climbing = Math.abs(dy) > Math.abs(dx) && verticalDrag(dy);
+      if (!climbing) {
+        state.yaw -= dx * 0.005;
+        state.pitch = clamp(state.pitch - dy * 0.005, -1.2, 1.2);
+      }
       drag.x = e.clientX;
       drag.y = e.clientY;
     } else if (enabled) {
@@ -108,5 +115,5 @@ export function createPlayer({ canvas, camera, pick, onTap }) {
     }
   }
 
-  return { state, place, setEnabled, update };
+  return { state, place, setEnabled, update, input, setVerticalDrag: (fn) => { verticalDrag = fn; } };
 }

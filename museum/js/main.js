@@ -41,6 +41,16 @@ let armed = false;       // doors fire only after stepping out of a doorway
 let nameTimer = 0;
 let videoClock = 0;
 const tmp = new THREE.Vector3();
+let climbing = null;     // { rope, y } while the visitor is on a rope
+let climbLock = false;   // after reaching an end, wait until the keys are released
+let climbHeld = 0;       // +1 while the on-screen Climb button is held, -1 for Down
+let climbDrag = 0;       // metres dragged up (+) or down (-) on the screen since the last frame
+let thirdPerson = true;     // third person by default; the button switches to first person
+const climbEl = document.getElementById('climb');
+for (const [btn, dir] of [[document.getElementById('climbUp'), 1], [document.getElementById('climbDown'), -1]]) {
+  btn.addEventListener('pointerdown', (e) => { e.preventDefault(); climbHeld = dir; btn.setPointerCapture(e.pointerId); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach((ev) => btn.addEventListener(ev, () => { climbHeld = 0; }));
+}
 const inventoryEl = document.getElementById('inventory');
 let inventory = [];                       // ids of the things the visitor is carrying
 const headlamp = new THREE.SpotLight(0xfff4e0, 0, 30, Math.PI / 6, 0.4, 1.5);
@@ -100,6 +110,8 @@ async function enterRoom(id, spawn) {
     const res = await buildRoom(data);
     scene.add(res.group);
     current = { data, res };
+    climbing = null;
+    climbLock = false;
     const look = data.theme ?? {};
     scene.background = new THREE.Color(look.background ?? '#101312');
     scene.fog = look.fog ? new THREE.Fog(look.fog.color, look.fog.near ?? 8, look.fog.far ?? 30) : null;
@@ -170,8 +182,10 @@ function tick() {
     const ramp = 1 - Math.pow(1 - rampRaw, 3);        // ease-out
 
     const free = !busy && !viewer.isOpen();
-    player.setEnabled(free);
-    player.update(dt, { walkable: res.footprint.walkable, avatar: !!avatar.model, groundY: res.groundY });
+    if (free) updateClimb(dt, res);
+    player.setEnabled(free && !climbing);
+    player.update(dt, { walkable: res.footprint.walkable, avatar: thirdPerson && !!avatar.model, groundY: climbing ? (x, z, y) => y : res.groundY });
+    updateClimbHud(res, free);
     if (free) carryOnConveyors(dt, res);
     avatar.follow(player.state);
     updateVideos(dt);
@@ -252,3 +266,64 @@ function freeSpawn(res, x, z) {
   }
   return [x, z];
 }
+
+/* Climbing: stand in front of a rope and press forward (or Climb) to go up, back (or Down) to go down.
+   At the top, forward walks on; on the ground, back walks away. Sideways lets go. */
+function updateClimb(dt, res) {
+  const input = player.input;
+  const s = player.state;
+  const pull = climbDrag;              // metres dragged on the screen since the last frame (up is +)
+  climbDrag = 0;
+  const up = input.f > 0 || climbHeld > 0 || pull > 0;
+  const down = input.b > 0 || climbHeld < 0 || pull < 0;
+  if (!up && !down) climbLock = false;
+  if (climbLock) return;
+  if (!climbing) {
+    if (!up && !down) return;
+    const rope = res.ropes.find((r) => Math.hypot(s.x - r.x, s.z - r.z) < 1.2);
+    if (!rope) return;
+    if (up && s.y >= rope.top - 0.1) return;
+    if (down && s.y <= 0.1) return;
+    climbing = { rope, y: s.y };
+  }
+  if (input.l > 0 || input.r > 0) { climbing = null; return; }
+  const { rope } = climbing;
+  if (up) climbing.y += 2.5 * dt;
+  if (down) climbing.y -= 3.5 * dt;
+  climbing.y += pull;
+  climbing.y = THREE.MathUtils.clamp(climbing.y, 0, rope.top);
+  s.x = rope.x;
+  s.z = rope.z;
+  s.y = climbing.y;
+  if ((up && climbing.y >= rope.top) || (down && climbing.y <= 0)) {
+    climbing = null;
+    climbLock = true;
+  }
+}
+
+/* A vertical drag next to a rope climbs it: drag up to go up, 50 px of drag per metre.
+   Returns false when the drag should tilt the view instead. */
+function dragClimb(dy) {
+  if (!current || busy || viewer.isOpen()) return false;
+  const s = player.state;
+  const rope = climbing ? climbing.rope : current.res.ropes.find((r) => Math.hypot(s.x - r.x, s.z - r.z) < 1.2);
+  if (!rope) return false;
+  if (!climbing && (dy < 0 ? s.y >= rope.top - 0.1 : s.y <= 0.1)) return false;
+  climbDrag += -dy / 50;
+  return true;
+}
+
+function updateClimbHud(res, free) {
+  const s = player.state;
+  const near = free && res.ropes.some((r) => Math.hypot(s.x - r.x, s.z - r.z) < 1.6);
+  climbEl.hidden = !near;
+}
+
+player.setVerticalDrag(dragClimb);
+
+const viewBtn = document.getElementById('viewToggle');
+viewBtn.addEventListener('click', () => {
+  thirdPerson = !thirdPerson;
+  avatar.setShown(thirdPerson);
+  viewBtn.textContent = thirdPerson ? '1st person' : '3rd person';   // the button names the view it switches to
+});
