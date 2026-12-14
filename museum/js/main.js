@@ -107,6 +107,8 @@ function flashRoomName(text, ms = 2600) {
 async function enterRoom(id, spawn) {
   busy = true;
   try {
+    const carried = driving ? { yaw: driving.yaw, speed: driving.speed } : null;   // a go-kart drives on through a tunnel
+    driving = null;
     if (current) {
       await fadeOut();
       scene.remove(current.res.group);
@@ -115,15 +117,17 @@ async function enterRoom(id, spawn) {
     }
     const data = roomsById[id];
     if (!data) throw new Error(`No room with id "${id}"`);
-    const res = await buildRoom(data);
+    const extra = carried ? [{ model: 'models/ice_sledge.glb', title: 'Ice sledge', x: spawn.x, z: spawn.z, y: spawn.y ?? 0,
+      noPlinth: true, length: 2.4, ry: carried.yaw + Math.PI, drive: true }] : [];
+    const res = await buildRoom(data, extra);
     scene.add(res.group);
     current = { data, res };
     climbing = null;
     player.state.scale = data.visitorScale ?? 1;
     avatar.setScale(data.visitorScale ?? 1);
-    driving = null;
-    kartHud.hidden = true;
-    avatar.setShown(thirdPerson);
+    driving = carried ? res.vehicles.find((v) => v.item === extra[0]) ?? null : null;
+    if (driving) { driving.speed = carried.speed; kartHud.hidden = false; avatar.setShown(false); }
+    else { kartHud.hidden = true; avatar.setShown(thirdPerson); }
     if (scopeOn) exitScope();
     climbLock = false;
     const look = data.theme ?? {};
@@ -197,6 +201,7 @@ function tick() {
 
     const free = !busy && !viewer.isOpen() && !driving && !scopeOn;
     if (driving) drive(dt);
+    if (driving) checkDoors();   // a go-kart can go through a tunnel
     if (free) updateClimb(dt, res);
     player.setEnabled(free && !climbing);
     if (!scopeOn) player.update(dt, { walkable: res.footprint.walkable, avatar: (driving || thirdPerson) && !!avatar.model, groundY: climbing ? (x, z, y) => y : res.groundY });

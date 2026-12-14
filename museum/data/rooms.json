@@ -919,10 +919,9 @@
           "to": "barelang",
           "label": "Barelang Bridge",
           "spawn": {
-            "x": -27,
+            "x": -26,
             "z": 0,
-            "yaw": -1.5708,
-            "y": 4.8
+            "yaw": -1.5708
           }
         }
       ],
@@ -1123,25 +1122,25 @@
       "name": "Barelang Bridge",
       "outline": [
         [
-          -34,
-          -3
+          -28,
+          -1.5
         ],
         [
-          34,
-          -3
+          28,
+          -1.5
         ],
         [
-          34,
-          3
+          28,
+          1.5
         ],
         [
-          -34,
-          3
+          -28,
+          1.5
         ]
       ],
       "height": 9,
       "open": true,
-      "wallHeight": 1.2,
+      "wallHeight": 2.2,
       "spawn": {
         "x": -26,
         "z": 0,
@@ -1169,38 +1168,10 @@
         {
           "x": 0,
           "z": 0,
-          "w": 56,
-          "d": 3,
-          "y": 4.8,
-          "color": "#7d7d7d"
-        },
-        {
-          "x": 0,
-          "z": 0,
           "w": 240,
           "d": 240,
           "y": -0.05,
           "color": "#2d6a7a"
-        }
-      ],
-      "ramps": [
-        {
-          "axis": "x",
-          "x0": -33,
-          "x1": -28,
-          "z": 0,
-          "w": 3,
-          "from": 0,
-          "to": 4.8
-        },
-        {
-          "axis": "x",
-          "x0": 28,
-          "x1": 31,
-          "z": 0,
-          "w": 3,
-          "from": 4.8,
-          "to": 0
         }
       ],
       "rocks": [],
@@ -1210,7 +1181,7 @@
           "title": "Barelang Bridge",
           "x": 1.21,
           "z": 0,
-          "y": -0.77,
+          "y": -5.57,
           "noPlinth": true,
           "length": 95.23
         },
@@ -1219,7 +1190,7 @@
           "title": "Yellow go-kart",
           "x": -10,
           "z": 0,
-          "y": 4.8,
+          "y": 0,
           "noPlinth": true,
           "length": 1.3,
           "ry": 1.5708,
@@ -1230,7 +1201,7 @@
           "title": "Red go-kart",
           "x": -15,
           "z": 0,
-          "y": 4.8,
+          "y": 0,
           "noPlinth": true,
           "length": 1.3,
           "ry": 1.5708,
@@ -1241,7 +1212,7 @@
           "title": "Painting easels",
           "x": -22,
           "z": -0.9,
-          "y": 4.8,
+          "y": 0,
           "noPlinth": true,
           "length": 1.6,
           "ry": 0,
@@ -1256,7 +1227,7 @@
           "title": "Picture frames (copy of the easels)",
           "x": -18,
           "z": -0.9,
-          "y": 4.8,
+          "y": 0,
           "noPlinth": true,
           "length": 1.6,
           "ry": 0,
@@ -1274,7 +1245,7 @@
           "title": "Telescope",
           "x": 14,
           "z": -0.9,
-          "y": 4.8,
+          "y": 0,
           "noPlinth": true,
           "height": 0.9,
           "ry": 3.14159,
@@ -1290,6 +1261,26 @@
           }
         },
         {
+          "model": "models/telescope.glb",
+          "title": "Telescope (Universal Studios)",
+          "x": 14,
+          "z": 0.9,
+          "y": 0,
+          "noPlinth": true,
+          "height": 0.9,
+          "ry": 3.14159,
+          "solid": {
+            "w": 0.8,
+            "d": 0.8,
+            "h": 0.9
+          },
+          "scope": {
+            "x": 14,
+            "y": 6,
+            "z": 60
+          }
+        },
+        {
           "model": "models/ocarina_beach.glb",
           "title": "Ocarina Beach",
           "x": 0,
@@ -1298,11 +1289,21 @@
           "noPlinth": true,
           "length": 30,
           "ry": 0
+        },
+        {
+          "model": "models/universal_studio.glb",
+          "title": "Universal Studios Singapore",
+          "x": 14,
+          "z": 60,
+          "y": 0,
+          "noPlinth": true,
+          "length": 40,
+          "ry": 0
         }
       ],
       "doors": [
         {
-          "x": -34,
+          "x": -28,
           "z": 0,
           "to": "tumpak",
           "label": "Tumpak Sewu",
@@ -1314,193 +1315,267 @@
           }
         },
         {
-          "x": 34,
+          "x": 28,
           "z": 0,
-          "to": "ice-rink",
-          "label": "Ice rink",
+          "to": "mall",
+          "label": "Mall",
           "tunnel": true,
           "spawn": {
-            "x": -17,
+            "x": -27,
             "z": 0,
             "yaw": -1.5708
           }
         }
       ],
       "visitorScale": 0.5,
-      "wallOpacity": 0,
+      "wallOpacity": 0.25,
       "drive": {
         "x": [
-          -33,
-          33
+          -27,
+          27
         ],
         "z": [
-          -0.9,
-          0.9
+          -1.1,
+          1.1
         ]
       }
     },
     {
-      "id": "ice-rink",
-      "name": "Ice rink",
+      "id": "mall",
+      "name": "Mall",
       "height": 6,
-      "shape": [
-        {
-          "x": 0,
-          "z": 0,
-          "w": 40,
-          "d": 12
-        }
+      "outline": [
+        [
+          -30,
+          -4
+        ],
+        [
+          22,
+          -4
+        ],
+        [
+          22,
+          -8
+        ],
+        [
+          40,
+          -8
+        ],
+        [
+          40,
+          -22
+        ],
+        [
+          56,
+          -22
+        ],
+        [
+          56,
+          22
+        ],
+        [
+          40,
+          22
+        ],
+        [
+          40,
+          8
+        ],
+        [
+          22,
+          8
+        ],
+        [
+          22,
+          4
+        ],
+        [
+          -30,
+          4
+        ]
       ],
       "spawn": {
-        "x": -17,
+        "x": -27,
         "z": 0,
         "yaw": -1.5708
       },
       "theme": {
-        "wall": "#dbe9f2",
-        "ceiling": "#eef6fb",
-        "floor": "#7d7d7d",
-        "light": "#e8f4ff",
+        "wall": "#e8e2d6",
+        "ceiling": "#f7f3ea",
+        "floor": "#8c8478",
+        "light": "#fff3dc",
         "ambient": 1.1,
-        "roomLight": 25,
+        "roomLight": 30,
         "spot": 20,
         "objectSpot": 15,
         "dust": 0,
-        "background": "#0c1a2a"
+        "background": "#1a1a22"
       },
       "doors": [
         {
-          "x": -20,
+          "x": -30,
           "z": 0,
           "to": "barelang",
           "label": "Bridge",
           "tunnel": true,
           "spawn": {
-            "x": 31.4,
+            "x": 26,
             "z": 0,
             "yaw": 1.5708
-          }
-        },
-        {
-          "x": 20,
-          "z": 0,
-          "to": "mall",
-          "label": "Mall",
-          "tunnel": true,
-          "spawn": {
-            "x": -2,
-            "z": 0,
-            "yaw": 0
           }
         }
       ],
       "frames": [
         {
-          "x": -17,
+          "x": -26,
           "y": 2.2,
-          "z": -5.6,
+          "z": -3.6,
           "ry": 0,
           "w": 1.1
         },
         {
-          "x": -13,
+          "x": -22,
           "y": 2.2,
-          "z": -5.6,
+          "z": -3.6,
           "ry": 0,
           "w": 1.1
         },
         {
-          "x": -9,
+          "x": -18,
           "y": 2.2,
-          "z": -5.6,
+          "z": -3.6,
           "ry": 0,
           "w": 1.1
         },
         {
-          "x": -17,
+          "x": -26,
           "y": 2.2,
-          "z": 5.6,
+          "z": 3.6,
           "ry": 3.141592653589793,
           "w": 1.1
         },
         {
-          "x": -13,
+          "x": -22,
           "y": 2.2,
-          "z": 5.6,
+          "z": 3.6,
           "ry": 3.141592653589793,
           "w": 1.1
         },
         {
-          "x": -9,
+          "x": -18,
           "y": 2.2,
-          "z": 5.6,
+          "z": 3.6,
           "ry": 3.141592653589793,
           "w": 1.1
-        }
-      ],
-      "boxes": [
-        {
-          "x": 6,
-          "y": 0.01,
-          "z": 0,
-          "w": 28,
-          "h": 0.02,
-          "d": 12,
-          "color": "#dff3ff",
-          "texture": "ice"
         },
         {
-          "x": 15,
-          "y": 0.02,
-          "z": 0,
-          "w": 9,
-          "h": 0.03,
-          "round": true,
-          "color": "#dff3ff",
-          "texture": "ice"
+          "x": 40.4,
+          "y": 2.2,
+          "z": -10,
+          "ry": 1.5707963267948966,
+          "w": 1.1
         },
         {
-          "x": -6,
-          "y": 0,
-          "z": -5.2,
-          "w": 1.8,
-          "sphere": true,
-          "squash": 0.45,
-          "color": "#ffffff"
+          "x": 40.4,
+          "y": 2.2,
+          "z": -14,
+          "ry": 1.5707963267948966,
+          "w": 1.1
         },
         {
-          "x": 4,
-          "y": 0,
-          "z": 5.2,
-          "w": 2.0,
-          "sphere": true,
-          "squash": 0.45,
-          "color": "#ffffff"
+          "x": 40.4,
+          "y": 2.2,
+          "z": -18,
+          "ry": 1.5707963267948966,
+          "w": 1.1
         },
         {
-          "x": -15,
-          "y": 0,
-          "z": 5.3,
-          "w": 1.6,
-          "sphere": true,
-          "squash": 0.45,
-          "color": "#ffffff"
+          "x": 40.4,
+          "y": 2.2,
+          "z": 11,
+          "ry": 1.5707963267948966,
+          "w": 1.1
         },
         {
-          "x": 9,
-          "y": 0,
-          "z": -5.3,
-          "w": 1.7,
-          "sphere": true,
-          "squash": 0.45,
-          "color": "#ffffff"
+          "x": 40.4,
+          "y": 2.2,
+          "z": 15,
+          "ry": 1.5707963267948966,
+          "w": 1.1
+        },
+        {
+          "x": 40.4,
+          "y": 2.2,
+          "z": 19,
+          "ry": 1.5707963267948966,
+          "w": 1.1
         }
       ],
       "objects": [
         {
+          "model": "models/dondon.glb",
+          "title": "Dondon",
+          "x": 25,
+          "z": -7,
+          "y": 0,
+          "noPlinth": true,
+          "height": 5.0,
+          "ry": 0
+        },
+        {
+          "model": "models/bookstore.glb",
+          "title": "Bookstore",
+          "x": 31.5,
+          "z": -7,
+          "y": 0,
+          "noPlinth": true,
+          "height": 4.5,
+          "ry": 0
+        },
+        {
+          "model": "models/papa_rons.glb",
+          "title": "Papa Rons",
+          "x": 25,
+          "z": 7,
+          "y": 0,
+          "noPlinth": true,
+          "height": 2.6,
+          "ry": 3.141592653589793
+        },
+        {
+          "model": "models/cinema.glb",
+          "title": "Cinema",
+          "x": 48,
+          "z": -15,
+          "y": 0,
+          "noPlinth": true,
+          "length": 10.5,
+          "ry": 0
+        },
+        {
+          "model": "models/bowling.glb",
+          "title": "Bowling",
+          "x": 48,
+          "z": 15,
+          "y": 0,
+          "noPlinth": true,
+          "length": 12,
+          "ry": 0
+        },
+        {
+          "model": "models/mall_entrance.glb",
+          "title": "Mall entrance",
+          "x": 52.5,
+          "z": 0,
+          "y": 0,
+          "noPlinth": true,
+          "length": 10,
+          "ry": -1.5707963267948966
+        },
+        {
           "model": "models/christmas_tree.glb",
           "title": "Christmas tree",
-          "x": 15,
+          "x": 16,
           "z": 0,
           "y": 0,
           "noPlinth": true,
@@ -1514,19 +1589,8 @@
         {
           "model": "models/ice_sledge.glb",
           "title": "Ice sledge",
-          "x": 2,
-          "z": -2,
-          "y": 0,
-          "noPlinth": true,
-          "length": 2.4,
-          "ry": 1.5708,
-          "drive": true
-        },
-        {
-          "model": "models/ice_sledge.glb",
-          "title": "Ice sledge",
-          "x": 2,
-          "z": 2,
+          "x": -20,
+          "z": 0,
           "y": 0,
           "noPlinth": true,
           "length": 2.4,
@@ -1534,14 +1598,36 @@
           "drive": true
         }
       ],
+      "boxes": [
+        {
+          "x": -10,
+          "y": 0.01,
+          "z": 0,
+          "w": 40,
+          "h": 0.02,
+          "d": 8,
+          "color": "#dff3ff",
+          "texture": "ice"
+        },
+        {
+          "x": 16,
+          "y": 0.02,
+          "z": 0,
+          "w": 8,
+          "h": 0.03,
+          "round": true,
+          "color": "#dff3ff",
+          "texture": "ice"
+        }
+      ],
       "snow": [
         {
           "count": 400,
           "box": [
-            -19,
-            19,
-            -5.5,
-            5.5,
+            -29,
+            21,
+            -3.5,
+            3.5,
             0,
             6
           ]
@@ -1549,481 +1635,14 @@
       ],
       "drive": {
         "x": [
-          -19,
-          19
+          -27,
+          10
         ],
         "z": [
-          -5,
-          5
+          -3.5,
+          3.5
         ]
       }
-    },
-    {
-      "id": "mall",
-      "name": "Mall",
-      "height": 6,
-      "outline": [
-        [
-          -4,
-          -4
-        ],
-        [
-          10,
-          -4
-        ],
-        [
-          10,
-          -22
-        ],
-        [
-          22,
-          -22
-        ],
-        [
-          22,
-          22
-        ],
-        [
-          10,
-          22
-        ],
-        [
-          10,
-          4
-        ],
-        [
-          -4,
-          4
-        ]
-      ],
-      "spawn": {
-        "x": -2,
-        "z": 0,
-        "yaw": 0
-      },
-      "theme": {
-        "wall": "#e8e2d6",
-        "ceiling": "#f7f3ea",
-        "floor": "#b8a890",
-        "light": "#fff3dc",
-        "ambient": 1.1,
-        "roomLight": 30,
-        "spot": 20,
-        "objectSpot": 15,
-        "dust": 0,
-        "background": "#1a1a22"
-      },
-      "doors": [
-        {
-          "x": -4,
-          "z": 0,
-          "to": "ice-rink",
-          "label": "Ice rink",
-          "tunnel": true,
-          "spawn": {
-            "x": 18,
-            "z": 1,
-            "yaw": 1.5708
-          }
-        }
-      ],
-      "frames": [
-        {
-          "x": 10.15,
-          "y": 2.2,
-          "z": 8,
-          "ry": 1.5707963267948966,
-          "w": 1.1
-        },
-        {
-          "x": 10.15,
-          "y": 2.2,
-          "z": 13,
-          "ry": 1.5707963267948966,
-          "w": 1.1
-        },
-        {
-          "x": 10.15,
-          "y": 2.2,
-          "z": 18,
-          "ry": 1.5707963267948966,
-          "w": 1.1
-        },
-        {
-          "x": 21.85,
-          "y": 2.2,
-          "z": 8,
-          "ry": -1.5707963267948966,
-          "w": 1.1
-        },
-        {
-          "x": 21.85,
-          "y": 2.2,
-          "z": 13,
-          "ry": -1.5707963267948966,
-          "w": 1.1
-        },
-        {
-          "x": 21.85,
-          "y": 2.2,
-          "z": 18,
-          "ry": -1.5707963267948966,
-          "w": 1.1
-        }
-      ],
-      "objects": [
-        {
-          "model": "models/dondon.glb",
-          "title": "Dondon",
-          "x": 1,
-          "z": -3,
-          "y": 0,
-          "noPlinth": true,
-          "height": 5.0,
-          "ry": 0
-        },
-        {
-          "model": "models/bookstore.glb",
-          "title": "Bookstore",
-          "x": 6.5,
-          "z": -3,
-          "y": 0,
-          "noPlinth": true,
-          "height": 4.5,
-          "ry": 0
-        },
-        {
-          "model": "models/papa_rons.glb",
-          "title": "Papa Rons",
-          "x": 1.5,
-          "z": 3,
-          "y": 0,
-          "noPlinth": true,
-          "height": 2.6,
-          "ry": 3.141592653589793
-        },
-        {
-          "model": "models/cinema.glb",
-          "title": "Cinema",
-          "x": 16,
-          "z": -13,
-          "y": 0,
-          "noPlinth": true,
-          "length": 10.5,
-          "ry": 0
-        }
-      ],
-      "boxes": [
-        {
-          "x": 21.85,
-          "y": 0,
-          "z": 0,
-          "w": 0.08,
-          "h": 3.6,
-          "d": 8,
-          "color": "#9fd3ff",
-          "opacity": 0.3
-        },
-        {
-          "x": 12.8,
-          "y": 0.01,
-          "z": 13,
-          "w": 1.2,
-          "h": 0.05,
-          "d": 14,
-          "color": "#c49a6c"
-        },
-        {
-          "x": 16.4,
-          "y": 0.01,
-          "z": 13,
-          "w": 1.2,
-          "h": 0.05,
-          "d": 14,
-          "color": "#c49a6c"
-        },
-        {
-          "x": 12.2,
-          "y": 0.06,
-          "z": 13,
-          "w": 0.15,
-          "h": 0.06,
-          "d": 14,
-          "color": "#222222"
-        },
-        {
-          "x": 13.4,
-          "y": 0.06,
-          "z": 13,
-          "w": 0.15,
-          "h": 0.06,
-          "d": 14,
-          "color": "#222222"
-        },
-        {
-          "x": 15.8,
-          "y": 0.06,
-          "z": 13,
-          "w": 0.15,
-          "h": 0.06,
-          "d": 14,
-          "color": "#222222"
-        },
-        {
-          "x": 17.0,
-          "y": 0.06,
-          "z": 13,
-          "w": 0.15,
-          "h": 0.06,
-          "d": 14,
-          "color": "#222222"
-        },
-        {
-          "x": 14.6,
-          "y": 0,
-          "z": 6.6,
-          "w": 3.2,
-          "h": 0.9,
-          "d": 0.5,
-          "color": "#6b4f2e"
-        },
-        {
-          "x": 12.8,
-          "y": 0.06,
-          "z": 19.1,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 12.65,
-          "y": 0.06,
-          "z": 19.55,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 12.95,
-          "y": 0.06,
-          "z": 19.55,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 12.5,
-          "y": 0.06,
-          "z": 20.0,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 12.8,
-          "y": 0.06,
-          "z": 20.0,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 13.1,
-          "y": 0.06,
-          "z": 20.0,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 12.35,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 12.65,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 12.95,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 13.25,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.4,
-          "y": 0.06,
-          "z": 19.1,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.25,
-          "y": 0.06,
-          "z": 19.55,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.55,
-          "y": 0.06,
-          "z": 19.55,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.1,
-          "y": 0.06,
-          "z": 20.0,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.4,
-          "y": 0.06,
-          "z": 20.0,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.7,
-          "y": 0.06,
-          "z": 20.0,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 15.95,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.25,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.55,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 16.85,
-          "y": 0.06,
-          "z": 20.45,
-          "w": 0.24,
-          "h": 0.38,
-          "round": true,
-          "color": "#f5f5f5"
-        },
-        {
-          "x": 13.4,
-          "y": 0.9,
-          "z": 6.6,
-          "w": 0.22,
-          "sphere": true,
-          "color": "#1f3a8a"
-        },
-        {
-          "x": 13.8,
-          "y": 0.9,
-          "z": 6.6,
-          "w": 0.22,
-          "sphere": true,
-          "color": "#1f3a8a"
-        },
-        {
-          "x": 14.2,
-          "y": 0.9,
-          "z": 6.6,
-          "w": 0.22,
-          "sphere": true,
-          "color": "#1f3a8a"
-        },
-        {
-          "x": 14.6,
-          "y": 0.9,
-          "z": 6.6,
-          "w": 0.22,
-          "sphere": true,
-          "color": "#1f3a8a"
-        },
-        {
-          "x": 15.0,
-          "y": 0.9,
-          "z": 6.6,
-          "w": 0.22,
-          "sphere": true,
-          "color": "#1f3a8a"
-        },
-        {
-          "x": 15.4,
-          "y": 0.9,
-          "z": 6.6,
-          "w": 0.22,
-          "sphere": true,
-          "color": "#1f3a8a"
-        },
-        {
-          "x": 15.8,
-          "y": 0.9,
-          "z": 6.6,
-          "w": 0.22,
-          "sphere": true,
-          "color": "#1f3a8a"
-        }
-      ]
     }
   ]
 }

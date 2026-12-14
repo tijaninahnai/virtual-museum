@@ -11,7 +11,7 @@ const ROOM_WORDS = {
   barelang: 'barelang', bridge: 'barelang',
   north: 'north-gallery', gallery: 'north-gallery', northgallery: 'north-gallery',
   mall: 'mall', shopping: 'mall', cinema: 'mall', bowling: 'mall',
-  ice: 'ice-rink', rink: 'ice-rink', piste: 'ice-rink',
+  ice: 'mall', rink: 'mall', piste: 'mall',
 };
 
 export function parsePicture(file) {

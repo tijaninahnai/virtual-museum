@@ -16,7 +16,7 @@ const isVideo = (src) => /\.(mp4|webm)$/i.test(src);
 
 /* Builds one room from its rooms.json entry. Resolves once images and models have loaded.
    res.anim holds per-frame functions (time, ramp). ramp goes 0 to 1 as the room fades in. */
-export async function buildRoom(data) {
+export async function buildRoom(data, extra = []) {
   if (!picturesLoaded) await loadPictures();
   const h = data.height ?? 6;
   const t = data.theme ?? {};
@@ -108,6 +108,7 @@ export async function buildRoom(data) {
   (data.murals ?? []).forEach((m) => addMural(m, ctx));
   (data.art ?? []).forEach((item) => addArt(item, ctx));
   (data.objects ?? []).forEach((item) => addObject(item, ctx));
+  extra.forEach((item) => addObject(item, ctx));
   (data.ropes ?? []).forEach((r) => addRope(r, ctx));
   (data.plants ?? []).forEach((p) => addPlant(p, ctx));
   (data.props ?? []).forEach((p) => addProp(p, ctx));
