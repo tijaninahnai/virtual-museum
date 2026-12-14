@@ -395,7 +395,8 @@ function addDoor(d, { res }) {
   const sign = makeSign(d.label ?? 'Next room');
   sign.position.set(0, 3.45, 0.1);
 
-  g.add(frame, opening, sign);
+  if (d.tunnel) addTunnel({ x: 0, y: 0, z: 0, ry: 0, w: 3, h: 3.2, label: d.label ?? 'Next room' }, { res: { group: g } });
+  else g.add(frame, opening, sign);
   res.group.add(g);
 
   res.doors.push({
@@ -764,7 +765,10 @@ function addOutlineShell(ctx) {
     if (nx * (c[0] - mx) + nz * (c[1] - mz) < 0) { nx = -nx; nz = -nz; }   // ...the one pointing into the room
 
     const wh = data.wallHeight ?? h;      // a low wall (a parapet) lets the view carry on past it
-    const wall = new THREE.Mesh(new THREE.BoxGeometry(L + WALL, wh, WALL), wallMat);
+    const wallMaterial = data.wallOpacity !== undefined
+      ? new THREE.MeshStandardMaterial({ color: t.wall ?? '#8f9aa0', roughness: 0.2, transparent: true, opacity: data.wallOpacity, depthWrite: false })
+      : wallMat;
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(L + WALL, wh, WALL), wallMaterial);
     wall.position.set(mx + (nx * WALL) / 2, wh / 2, mz + (nz * WALL) / 2);
     wall.rotation.y = Math.atan2(-dz, dx);
     res.group.add(wall);
@@ -1279,35 +1283,30 @@ async function loadPictures() {
   }
 }
 
-/* A tunnel mouth: a concrete arch round a dark opening, with a sign. Its door to the next room comes later. */
+/* A tunnel: a black half circle in the wall, with a small light above it and a sign. Its door to the next room is the tunnel itself. */
 function addTunnel(t, { res }) {
   const w = t.w ?? 3;
   const h = t.h ?? 3.2;
   const r = w / 2;
-  const arch = (pad, base) => {
-    const p = new THREE.Shape();
-    p.moveTo(-r - pad, base);
-    p.lineTo(-r - pad, h - r);
-    p.absarc(0, h - r, r + pad, Math.PI, 0, true);
-    p.lineTo(r + pad, base);
-    p.lineTo(-r - pad, base);
-    return p;
-  };
-  const frame = arch(0.5, 0);
-  frame.holes.push(arch(0, 0));
-  const concrete = new THREE.Mesh(
-    new THREE.ShapeGeometry(frame),
-    new THREE.MeshStandardMaterial({ color: 0x9a948c, roughness: 0.95, side: THREE.DoubleSide })
-  );
+  const half = new THREE.Shape();
+  half.moveTo(-r, 0);
+  half.lineTo(-r, h - r);
+  half.absarc(0, h - r, r, Math.PI, 0, true);
+  half.lineTo(r, 0);
+  half.lineTo(-r, 0);
   const opening = new THREE.Mesh(
-    new THREE.ShapeGeometry(arch(0, 0)),
-    new THREE.MeshBasicMaterial({ color: 0x050505, side: THREE.DoubleSide })
+    new THREE.ShapeGeometry(half),
+    new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide })
   );
-  opening.position.z = -0.05;            // the dark opening, just behind the frame
+  const light = new THREE.Mesh(
+    new THREE.BoxGeometry(0.8, 0.08, 0.08),
+    new THREE.MeshBasicMaterial({ color: 0xffe2a0 })
+  );
+  light.position.set(0, h + 0.15, 0.05);
   const sign = makeSign(t.label ?? 'Tunnel');
-  sign.position.set(0, h + 0.5, 0.1);
+  sign.position.set(0, h + 0.6, 0.1);
   const g = new THREE.Group();
-  g.add(concrete, opening, sign);
+  g.add(opening, light, sign);
   g.position.set(t.x, t.y ?? 0, t.z);
   g.rotation.y = t.ry ?? 0;
   res.group.add(g);

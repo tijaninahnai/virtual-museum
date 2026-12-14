@@ -919,9 +919,10 @@
           "to": "barelang",
           "label": "Barelang Bridge",
           "spawn": {
-            "x": -31.8,
+            "x": -27,
             "z": 0,
-            "yaw": 1.5708
+            "yaw": -1.5708,
+            "y": 4.8
           }
         }
       ],
@@ -1123,55 +1124,19 @@
       "outline": [
         [
           -34,
-          12
+          -1.5
         ],
         [
           34,
-          12
+          -1.5
         ],
         [
           34,
-          -6
-        ],
-        [
-          32.336,
-          -9.708
-        ],
-        [
-          27.507,
-          -13.053
-        ],
-        [
-          19.985,
-          -15.708
-        ],
-        [
-          10.507,
-          -17.413
-        ],
-        [
-          0.0,
-          -18.0
-        ],
-        [
-          -10.507,
-          -17.413
-        ],
-        [
-          -19.985,
-          -15.708
-        ],
-        [
-          -27.507,
-          -13.053
-        ],
-        [
-          -32.336,
-          -9.708
+          1.5
         ],
         [
           -34,
-          -6
+          1.5
         ]
       ],
       "height": 9,
@@ -1186,7 +1151,7 @@
       "theme": {
         "wall": "#8f9aa0",
         "ceiling": "#dfe9ef",
-        "floor": "#1d5263",
+        "floor": "#3a3a3a",
         "light": "#fff3dc",
         "ambient": 1.1,
         "roomLight": 25,
@@ -1208,12 +1173,20 @@
           "d": 3,
           "y": 4.8,
           "color": "#4a4a4a"
+        },
+        {
+          "x": 0,
+          "z": 0,
+          "w": 240,
+          "d": 240,
+          "y": -0.05,
+          "color": "#2d6a7a"
         }
       ],
       "ramps": [
         {
           "axis": "x",
-          "x0": -34,
+          "x0": -33,
           "x1": -28,
           "z": 0,
           "w": 3,
@@ -1233,23 +1206,16 @@
       "rocks": [
         {
           "x": 0,
-          "z": -3.25,
-          "w": 68,
-          "d": 3.5,
+          "z": -2,
+          "w": 56,
+          "d": 1,
           "top": 4.8
         },
         {
           "x": 0,
-          "z": 4.5,
-          "w": 68,
-          "d": 6,
-          "top": 4.8
-        },
-        {
-          "x": 0,
-          "z": 9.75,
-          "w": 68,
-          "d": 4.5,
+          "z": 2,
+          "w": 56,
+          "d": 1,
           "top": 4.8
         }
       ],
@@ -1352,11 +1318,16 @@
           "model": "models/mbk_booster.glb",
           "title": "MBK Booster",
           "x": 32.5,
-          "z": 0,
+          "z": -0.9,
           "y": 0,
           "noPlinth": true,
           "length": 1.1,
-          "ry": 1.5708
+          "ry": 1.5708,
+          "solid": {
+            "w": 1.2,
+            "d": 0.5,
+            "h": 1.3
+          }
         }
       ],
       "doors": [
@@ -1365,23 +1336,72 @@
           "z": 0,
           "to": "tumpak",
           "label": "Tumpak Sewu",
+          "tunnel": true,
           "spawn": {
             "x": 0,
             "z": -7.8,
             "yaw": 3.14159
           }
+        },
+        {
+          "x": 34,
+          "z": 0,
+          "to": "mall",
+          "label": "Mall",
+          "tunnel": true,
+          "spawn": {
+            "x": 0,
+            "z": 0,
+            "yaw": 0
+          }
         }
       ],
       "visitorScale": 0.5,
-      "tunnels": [
+      "wallOpacity": 0
+    },
+    {
+      "id": "mall",
+      "name": "Mall (coming soon)",
+      "height": 6,
+      "shape": [
         {
-          "x": 33.85,
+          "x": 0,
           "z": 0,
-          "y": 0,
-          "ry": -1.5708,
-          "w": 3,
-          "h": 3.2,
-          "label": "Mall"
+          "w": 8,
+          "d": 8
+        }
+      ],
+      "spawn": {
+        "x": 0,
+        "z": 0,
+        "yaw": 0
+      },
+      "theme": {
+        "wall": "#d9d4cc",
+        "ceiling": "#f4f2ee",
+        "floor": "#8a8078",
+        "light": "#fff8ec",
+        "ambient": 1.0,
+        "roomLight": 30,
+        "spot": 20,
+        "objectSpot": 0,
+        "dust": 0,
+        "background": "#202428"
+      },
+      "objects": [],
+      "art": [],
+      "plants": [],
+      "doors": [
+        {
+          "x": 0,
+          "z": 4,
+          "to": "barelang",
+          "label": "Barelang Bridge",
+          "spawn": {
+            "x": 31.4,
+            "z": 0,
+            "yaw": 1.5708
+          }
         }
       ]
     }
