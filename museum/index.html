@@ -63,6 +63,20 @@
   </figure>
 </div>
 
+<script>
+  /* If the museum does not start, say so on screen (and show the error) instead of "Loading" forever. */
+  function showProblem(text) {
+    const el = document.getElementById('roomName');
+    if (!el) return;
+    el.textContent = text;
+    el.classList.add('show');
+  }
+  window.addEventListener('error', (e) => showProblem('Error: ' + e.message));
+  window.addEventListener('unhandledrejection', (e) => showProblem('Error: ' + (e.reason?.message ?? e.reason)));
+  setTimeout(() => {
+    if (!window.museumStarted) showProblem('The museum did not start. Press F12 and look at the red messages in the Console tab.');
+  }, 8000);
+</script>
 <script type="module" src="js/main.js"></script>
 </body>
 </html>

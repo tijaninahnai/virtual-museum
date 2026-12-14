@@ -1,3 +1,4 @@
+window.museumStarted = true;
 import * as THREE from 'three';
 import { buildRoom, disposeRoom, grabbed } from './rooms.js';
 import { createPlayer } from './player.js';
