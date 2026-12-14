@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { parsePicture, assignFrames } from './pictures.js';
+import { gltfLoader } from './loader.js';
 
 const modelCache = new Map();          // each model file is downloaded and parsed once, then copied for each use
 let PICTURES = [];                     // the pictures found in art/, already named as <room>_<number>_<title>
@@ -8,7 +9,6 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { buildFootprint, outlineFootprint, boundsRect, centroid, sideOf, subtract, WALL } from './footprint.js';
 
 const textureLoader = new THREE.TextureLoader();
-const gltfLoader = new GLTFLoader();
 
 /* Things the visitor has picked up, kept while the page is open. */
 export const grabbed = new Set();

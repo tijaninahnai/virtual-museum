@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { gltfLoader } from './loader.js';
 
-const loader = new GLTFLoader();
+const loader = gltfLoader;
 
 /* The file names in models/ for each character. */
 const MODEL_FILES = { male: 'Tijani.glb', female: 'aulia.glb' };
