@@ -19,7 +19,7 @@ scene.background = new THREE.Color(0x101312);
 const fill = new THREE.HemisphereLight(0xffffff, 0xb8a98f, 1.0);   // sky light with a warm floor bounce
 scene.add(fill);
 
-const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 100);
+const camera = new THREE.PerspectiveCamera(65, 1, 0.1, 400);
 const clock = new THREE.Clock();
 
 function resize() {

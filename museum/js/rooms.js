@@ -641,7 +641,17 @@ function addObject(item, ctx) {
   pending.push(
     loadModel(item.model).then((gltf) => {
       const model = gltf.scene;
-      model.traverse((o) => { if (o.isMesh && item.hideParts?.some((p) => o.name.includes(p))) o.visible = false; });
+      model.traverse((o) => {
+        // a mesh is hidden when it, or a part it belongs to, has a name listed in hideParts
+        let n = o;
+        let hide = false;
+        while (n) { if (item.hideParts?.some((p) => (n.name || '').includes(p))) hide = true; n = n.parent; }
+        if (o.isMesh && hide) o.visible = false;
+      });
+      for (const a of item.animate ?? []) {        // a part that turns, like the globe or the ferris wheel
+        const node = model.getObjectByName(a.name);
+        if (node) { const base = node.rotation[a.axis]; res.anim.push((tm) => { node.rotation[a.axis] = base + tm * a.speed; }); }
+      }
       const box = new THREE.Box3().setFromObject(model);
       const size = box.getSize(new THREE.Vector3());
       const center = box.getCenter(new THREE.Vector3());
@@ -1344,10 +1354,11 @@ function iceTexture() {
 /* A simple piece of decor: a box, a round column, a ball, or a squashed sphere (snow). y is the bottom. */
 function addBox(b, { res }) {
   const see = b.opacity === undefined;
-  const mat = new THREE.MeshStandardMaterial({
+  const Mat = b.glow ? THREE.MeshBasicMaterial : THREE.MeshStandardMaterial;
+  const mat = new Mat({
     color: b.color ?? '#cccccc',
     roughness: 0.6,
-    map: b.texture === 'ice' ? iceTexture() : null,
+    map: b.texture === 'ice' ? iceTexture() : b.texture === 'tile' ? tileTexture() : null,
     transparent: !see,
     opacity: see ? 1 : b.opacity,
     depthWrite: see,
@@ -1389,4 +1400,23 @@ function addSnow(s, { res }) {
     for (let i = 0; i < n; i++) pos[i * 3 + 1] = y0 + (((phase[i] - tm * speed[i]) % h) + h) % h;   // falls, then starts again at the top
     geo.attributes.position.needsUpdate = true;
   });
+}
+
+/* Tiles: a grey grout line round each tile, made once and reused. The colour on the box tints it. */
+let tileMap = null;
+function tileTexture() {
+  if (tileMap) return tileMap;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#ffffff';
+  g.fillRect(0, 0, 256, 256);
+  g.strokeStyle = '#9a9a9a';
+  g.lineWidth = 6;
+  g.strokeRect(0, 0, 256, 256);
+  tileMap = new THREE.CanvasTexture(c);
+  tileMap.wrapS = tileMap.wrapT = THREE.RepeatWrapping;
+  tileMap.repeat.set(16, 16);
+  tileMap.colorSpace = THREE.SRGBColorSpace;
+  return tileMap;
 }
