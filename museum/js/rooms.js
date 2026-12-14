@@ -27,7 +27,7 @@ export async function buildRoom(data) {
 
   const footprint = data.outline ? outlineFootprint(data.outline) : buildFootprint(rects);
   const group = new THREE.Group();
-  const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0, ropes: data.ropes ?? [], vehicles: [] };
+  const res = { group, footprint, pickables: [], videos: [], doors: [], conveyors: [], anim: [], bornAt: 0, ropes: data.ropes ?? [], vehicles: [], drive: data.drive ?? null };
   const ramps = data.ramps ?? [];
   // Rock tops marked walk can be stood on, the same as a platform
   const platforms = [
@@ -93,6 +93,8 @@ export async function buildRoom(data) {
   (data.conveyors ?? []).forEach((c) => addConveyor(c, ctx));
   (data.doors ?? []).forEach((d) => addDoor(d, ctx));
   (data.tunnels ?? []).forEach((t) => addTunnel(t, ctx));
+  (data.boxes ?? []).forEach((b) => addBox(b, ctx));
+  (data.snow ?? []).forEach((s) => addSnow(s, ctx));
   // Pictures named <room>_<number>_<title> fill the frames of their room, in the order of their numbers
   if (data.frames) {
     const { placed } = assignFrames(PICTURES.filter((p) => p.room === data.id), data.frames);
@@ -656,7 +658,7 @@ function addObject(item, ctx) {
       pivot.userData.art = item;
       res.group.add(pivot);
       res.pickables.push(pivot);
-      if (item.drive) res.vehicles.push({ item, pivot, x: item.x, z: item.z, yaw: (item.ry ?? 0) - Math.PI, speed: 0 });   // driven by main.js
+      if (item.drive) res.vehicles.push({ item, pivot, x: item.x, y: item.y ?? 0, z: item.z, yaw: (item.ry ?? 0) - Math.PI, speed: 0 });   // driven by main.js
       if (!item.drive) res.anim.push((tm) => {
         pivot.position.y = baseY + Math.sin(tm * (item.bobSpeed ?? 1)) * (item.bob ?? 0);
         pivot.rotation.y = (item.ry ?? 0) + tm * (item.spin ?? 0);
@@ -1310,4 +1312,80 @@ function addTunnel(t, { res }) {
   g.position.set(t.x, t.y ?? 0, t.z);
   g.rotation.y = t.ry ?? 0;
   res.group.add(g);
+}
+
+/* Ice: a light, lightly scratched texture, made once and reused. */
+let iceMap = null;
+function iceTexture() {
+  if (iceMap) return iceMap;
+  const c = document.createElement('canvas');
+  c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#dff3ff';
+  g.fillRect(0, 0, 256, 256);
+  for (let i = 0; i < 260; i++) {
+    g.strokeStyle = `rgba(${150 + Math.random() * 60}, ${200 + Math.random() * 40}, 255, ${Math.random() * 0.5})`;
+    g.lineWidth = 0.5 + Math.random() * 1.5;
+    const x = Math.random() * 256;
+    const y = Math.random() * 256;
+    g.beginPath();
+    g.moveTo(x, y);
+    g.lineTo(x + (Math.random() - 0.5) * 90, y + (Math.random() - 0.5) * 90);
+    g.stroke();
+  }
+  iceMap = new THREE.CanvasTexture(c);
+  iceMap.wrapS = iceMap.wrapT = THREE.RepeatWrapping;
+  iceMap.repeat.set(4, 4);
+  iceMap.colorSpace = THREE.SRGBColorSpace;
+  return iceMap;
+}
+
+/* A simple piece of decor: a box, a round column, a ball, or a squashed sphere (snow). y is the bottom. */
+function addBox(b, { res }) {
+  const see = b.opacity === undefined;
+  const mat = new THREE.MeshStandardMaterial({
+    color: b.color ?? '#cccccc',
+    roughness: 0.6,
+    map: b.texture === 'ice' ? iceTexture() : null,
+    transparent: !see,
+    opacity: see ? 1 : b.opacity,
+    depthWrite: see,
+  });
+  let mesh;
+  if (b.sphere) {
+    mesh = new THREE.Mesh(new THREE.SphereGeometry(b.w / 2, 14, 10), mat);
+    mesh.scale.y = b.squash ?? 1;
+    mesh.position.set(b.x, b.y + (b.w / 2) * (b.squash ?? 1), b.z);
+  } else if (b.round) {
+    mesh = new THREE.Mesh(new THREE.CylinderGeometry(b.w / 2, b.w / 2, b.h, 32), mat);
+    mesh.position.set(b.x, b.y + b.h / 2, b.z);
+  } else {
+    mesh = new THREE.Mesh(new THREE.BoxGeometry(b.w, b.h, b.d), mat);
+    mesh.position.set(b.x, b.y + b.h / 2, b.z);
+  }
+  mesh.rotation.y = b.ry ?? 0;
+  res.group.add(mesh);
+}
+
+/* Falling snowflakes in a box of the room. */
+function addSnow(s, { res }) {
+  const [x0, x1, z0, z1, y0, y1] = s.box;
+  const n = s.count ?? 300;
+  const pos = new Float32Array(n * 3);
+  const phase = new Float32Array(n);
+  const speed = new Float32Array(n);
+  for (let i = 0; i < n; i++) {
+    pos[i * 3] = x0 + Math.random() * (x1 - x0);
+    pos[i * 3 + 2] = z0 + Math.random() * (z1 - z0);
+    phase[i] = Math.random() * (y1 - y0);
+    speed[i] = 0.4 + Math.random() * 0.5;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+  res.group.add(new THREE.Points(geo, new THREE.PointsMaterial({ color: 0xffffff, size: 0.1, transparent: true, opacity: 0.9 })));
+  const h = y1 - y0;
+  res.anim.push((tm) => {
+    for (let i = 0; i < n; i++) pos[i * 3 + 1] = y0 + (((phase[i] - tm * speed[i]) % h) + h) % h;   // falls, then starts again at the top
+    geo.attributes.position.needsUpdate = true;
+  });
 }

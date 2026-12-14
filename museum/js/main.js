@@ -360,16 +360,19 @@ function tryEnterKart(item) {
 function drive(dt) {
   const v = driving;
   const input = player.input;
+  const res = current.res;
+  const area = res.drive ?? { x: [-27.5, 27.5], z: [-0.9, 0.9] };   // where this room lets a kart go
   v.speed += ((input.f - input.b) * 10 - v.speed * 0.8) * dt;        // accelerate, roll to a stop
   v.speed = THREE.MathUtils.clamp(v.speed, -4, 14);
   v.yaw += (input.l - input.r) * 1.6 * dt * Math.min(1, Math.abs(v.speed) / 3) * (v.speed < 0 ? -1 : 1);
   v.x += -Math.sin(v.yaw) * v.speed * dt;
   v.z += -Math.cos(v.yaw) * v.speed * dt;
-  if (Math.abs(v.x) > 27.5) { v.x = Math.sign(v.x) * 27.5; v.speed = 0; }   // stay on the bridge
-  if (Math.abs(v.z) > 0.9) { v.z = Math.sign(v.z) * 0.9; v.speed = 0; }
-  v.pivot.position.set(v.x, KART_Y, v.z);
+  if (v.x < area.x[0] || v.x > area.x[1]) { v.x = THREE.MathUtils.clamp(v.x, area.x[0], area.x[1]); v.speed = 0; }
+  if (v.z < area.z[0] || v.z > area.z[1]) { v.z = THREE.MathUtils.clamp(v.z, area.z[0], area.z[1]); v.speed = 0; }
+  v.y = res.groundY(v.x, v.z, v.y);                                   // the kart follows the ground, up ramps too
+  v.pivot.position.set(v.x, v.y, v.z);
   v.pivot.rotation.y = v.yaw + Math.PI;
-  Object.assign(player.state, { x: v.x, z: v.z, yaw: v.yaw, y: KART_Y });
+  Object.assign(player.state, { x: v.x, z: v.z, yaw: v.yaw, y: v.y });
 }
 
 function exitKart() {
@@ -378,7 +381,9 @@ function exitKart() {
   const rx = Math.cos(v.yaw);      // the right-hand side of the kart
   const rz = -Math.sin(v.yaw);
   const side = Math.abs(v.z + rz * 1.1) <= 1.2 ? 1 : -1;
-  player.place(v.x + side * rx * 1.1, v.z + side * rz * 1.1, v.yaw, KART_Y);
+  const ex = v.x + side * rx * 1.1;
+  const ez = v.z + side * rz * 1.1;
+  player.place(ex, ez, v.yaw, current.res.groundY(ex, ez, v.y));
   driving = null;
   kartHud.hidden = true;
   avatar.setShown(thirdPerson);

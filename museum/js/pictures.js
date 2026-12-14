@@ -10,7 +10,8 @@ const ROOM_WORDS = {
   tumpak: 'tumpak', sewu: 'tumpak', tumpaksewu: 'tumpak',
   barelang: 'barelang', bridge: 'barelang',
   north: 'north-gallery', gallery: 'north-gallery', northgallery: 'north-gallery',
-  mall: 'mall',
+  mall: 'mall', shopping: 'mall', cinema: 'mall', bowling: 'mall',
+  ice: 'ice-rink', rink: 'ice-rink', piste: 'ice-rink',
 };
 
 export function parsePicture(file) {
