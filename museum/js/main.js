@@ -1,6 +1,6 @@
 window.museumStarted = true;
 import * as THREE from 'three';
-import { buildRoom, disposeRoom, grabbed } from './rooms.js';
+import { preloadModels, buildRoom, disposeRoom, grabbed } from './rooms.js';
 import * as multi from './multiplayer.js';
 import { setupStart } from './start.js';
 import { createPlayer } from './player.js';
@@ -239,6 +239,7 @@ async function boot() {
     fill.intensity = json.lighting.fill ?? fill.intensity;
   }
   json.rooms.forEach((room) => { roomsById[room.id] = room; });
+  preloadModels(json.rooms);            // in the background, while the start screen is open
 
   avatar.setGender(avatar.look.gender);
   await enterRoom(json.start, roomsById[json.start].spawn);

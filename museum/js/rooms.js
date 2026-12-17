@@ -119,7 +119,8 @@ export async function buildRoom(data, extra = []) {
   (data.pools ?? []).forEach((p) => addPool(p, ctx));
   (data.flames ?? []).forEach((f) => addFlame(f, ctx));
 
-  await Promise.all(ctx.pending);
+  // the room appears after at most 1.5 s; models that are still loading arrive when they are ready
+  await Promise.race([Promise.all(ctx.pending), new Promise((done) => setTimeout(done, 1500))]);
   return res;
 }
 
@@ -1469,4 +1470,20 @@ function tileTexture() {
   tileMap.repeat.set(16, 16);
   tileMap.colorSpace = THREE.SRGBColorSpace;
   return tileMap;
+}
+
+/* Downloads every model of every room in the background, two at a time, so entering a room is quick. */
+export async function preloadModels(roomList) {
+  const urls = [...new Set(roomList.flatMap((r) => [
+    ...(r.objects ?? []).map((o) => o.model),
+    r.environment?.model,
+  ]).filter(Boolean))];
+  let next = 0;
+  const worker = async () => {
+    while (next < urls.length) {
+      const url = urls[next++];
+      await loadModel(url).catch(() => {});
+    }
+  };
+  await Promise.all([worker(), worker()]);
 }
